@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Play: C Code Lab</title>
-<meta name="description" content="A game for learning C: build programs, hunt bugs and predict outputs with Bolt the robot. Wrong code means nothing runs.">
+<title>Play: Code Lab</title>
+<meta name="description" content="A game for learning C and Java: build programs, hunt bugs and predict outputs with Bolt the robot. Wrong code means nothing runs.">
 <style>
 :root{--bg:#f6f1e9;--card:#fffdf8;--line:#e3dccf;--ink:#1d1f24;--mut:#6a6559;--coral:#e8624a;--coral2:#fbe3dc;--dark:#23252b;--green:#2e9e6e;--gold:#f2b134}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Inter",system-ui,sans-serif;overflow-x:hidden}
@@ -11,10 +11,17 @@ header{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:
 #map{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .node{border:2px solid var(--line);background:#fff;border-radius:12px;padding:4px 8px;cursor:pointer;text-align:center;min-width:52px;font:inherit;line-height:1.15}
 .node.on{border-color:var(--coral);background:var(--coral2)}.node small{display:block;font-size:11px;color:var(--gold);letter-spacing:1px;min-height:13px}
-.node b{font-size:13px}
+.node b{font-size:13px}.lg{padding:4px 12px;font-weight:700}.lg.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .stats{display:flex;gap:8px;align-items:center}.pill{padding:4px 10px;border-radius:99px;background:#fff;border:1px solid var(--line);font-size:14px;font-weight:600}
-main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;padding:14px;max-width:1320px;margin:auto}
-@media(max-width:900px){main{grid-template-columns:1fr}}
+main{display:grid;grid-template-columns:215px minmax(0,.8fr) minmax(0,1.4fr);gap:12px;padding:12px;max-width:1900px;margin:auto;align-items:start}
+#chap{order:-1}
+@media(max-width:1100px){main{grid-template-columns:175px minmax(0,.8fr) minmax(0,1.3fr)}.ch{flex-wrap:wrap;padding:6px 7px}.ch small{display:none}.ch .t{font-size:12px}}
+@media(max-width:760px){main{grid-template-columns:1fr}#chap{flex-direction:row;flex-wrap:wrap}.ch{width:auto}.ch .t{display:none}}
+#chap{position:sticky;top:10px;display:flex;flex-direction:column;gap:6px}
+.ch{display:flex;align-items:center;gap:8px;text-align:left;border:2px solid var(--line);background:#fff;border-radius:12px;padding:7px 9px;width:100%;line-height:1.2}
+.dsa{display:flex;flex-direction:column;background:#23252b;color:#fff;border-radius:10px;padding:7px 10px;line-height:1.3}.dsa b{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#f2b134}.dsa span{font-size:13px;font-weight:600}.dsa.soon{background:#efe7d8;color:var(--mut);margin-top:10px;gap:2px}.dsa.soon span{font-size:12px;font-weight:500}
+.tier{display:flex;flex-direction:column;padding:2px 8px;margin:8px 0 0;line-height:1.25}.tier b{font-size:13px;letter-spacing:.04em;text-transform:uppercase}.tier span{font-size:11px;color:var(--mut)}
+.ch.on{border-color:var(--coral);background:var(--coral2)}.ch .n{font-weight:700;min-width:26px}.ch .t{flex:1;font-size:13px;font-weight:600}.ch small{color:var(--gold);letter-spacing:1px;font-size:11px;white-space:nowrap}.ch.done .n{color:var(--green)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
 h2{margin:0 0 6px;font:700 22px Georgia,serif}.lab{font-size:12px;letter-spacing:.06em;color:var(--mut);text-transform:uppercase}
 #stage{background:#fbf7ef;border-radius:12px;border:1px solid var(--line);position:relative;overflow:hidden}
@@ -24,18 +31,59 @@ svg#svg{display:block;width:100%;height:auto;max-height:540px}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 button{font:inherit;border-radius:10px;border:1px solid var(--line);background:#fff;padding:8px 14px;cursor:pointer;transition:transform .1s}button:active{transform:scale(.96)}button:disabled{opacity:.4;cursor:default}
 button.pri{background:var(--coral);border-color:var(--coral);color:#fff;font-weight:600}
-#ed{width:100%;height:210px;border-radius:10px;border:0;background:var(--dark);color:#f1ece2;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;padding:10px;resize:vertical;tab-size:2;white-space:pre}
-#view{background:var(--dark);border-radius:10px;padding:8px 0;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;color:#f1ece2;display:none;max-height:260px;overflow:auto}
-#view div{padding:0 10px;white-space:pre}#view div b{display:inline-block;width:26px;color:#8a8576;font-weight:400}
-#view .cur{background:#e8624a44;box-shadow:inset 3px 0 0 var(--coral)}#view .bad{background:#ff5d5d44;box-shadow:inset 3px 0 0 #ff5d5d}
+/* IDE */
+.ide{border-radius:12px;overflow:hidden;background:#1e222a;border:1px solid #11141a;box-shadow:0 6px 18px #0002}
+.ide-bar{display:flex;align-items:center;gap:10px;background:#15181e;padding:7px 12px;border-bottom:1px solid #0d0f13}
+.dots3{display:flex;gap:6px}.dots3 i{width:11px;height:11px;border-radius:50%;background:#ff5f57}.dots3 i:nth-child(2){background:#febc2e}.dots3 i:nth-child(3){background:#28c840}
+.itab{background:#1e222a;color:#d7dae0;font:600 12.5px ui-monospace,Menlo,Consolas,monospace;padding:4px 12px;border-radius:6px 6px 0 0;border-top:2px solid var(--coral)}
+.ibadge{margin-left:auto;font:700 10.5px Inter,system-ui,sans-serif;letter-spacing:.08em;color:#9aa1ad;background:#262b34;padding:3px 8px;border-radius:5px}
+.ide-body{position:relative;display:flex;height:clamp(220px,32vh,380px);font:13.5px/22px ui-monospace,Menlo,Consolas,'Courier New',monospace}
+#gut{flex:none;width:42px;overflow:hidden;background:#1a1d24;color:#5c6370;text-align:right;padding:10px 8px 10px 0;user-select:none;white-space:pre}
+#gutin{will-change:transform}
+#edwrap{position:relative;flex:1;min-width:0}
+#hl,#ed{position:absolute;inset:0;margin:0;padding:10px 12px;border:0;font:inherit;line-height:22px;white-space:pre;tab-size:2;overflow:auto;letter-spacing:0}
+#hl{color:#abb2bf;pointer-events:none;overflow:hidden}
+#ed{background:transparent;color:transparent;caret-color:#fff;resize:none;outline:none;width:100%;height:100%;-webkit-text-fill-color:transparent}
+#ed::selection{background:#3e4a63;-webkit-text-fill-color:transparent}
+#ed[readonly]{cursor:default}
+#view{display:none;flex:1;min-width:0;overflow:auto;color:#abb2bf;padding:10px 0}
+#view div{padding:0 12px 0 0;white-space:pre;display:flex;height:22px}#view div b{flex:none;width:42px;text-align:right;padding-right:8px;margin-right:12px;color:#5c6370;font-weight:400;background:#1a1d24;margin-top:-0px}
+#view .cur{background:#e8624a30;box-shadow:inset 3px 0 0 var(--coral)}#view .bad{background:#ff5d5d30;box-shadow:inset 3px 0 0 #ff5d5d}
+.errline{display:inline-block;min-width:100%;background:#ff5d5d33;box-shadow:inset 3px 0 0 #ff5d5d;text-decoration:underline wavy #ff7b72}
+.tk-k{color:#c678dd}.tk-t{color:#e5c07b}.tk-s{color:#98c379}.tk-n{color:#d19a66}.tk-c{color:#7f848e;font-style:italic}.tk-f{color:#61afef}.tk-p{color:#56b6c2}.tk-h{color:#98c379}
+.ide-actions{display:flex;gap:8px;flex-wrap:wrap;padding:8px 10px;background:#15181e;border-top:1px solid #0d0f13}
+.ide-actions button{background:#262b34;color:#d7dae0;border:1px solid #333a46;padding:6px 12px;font-size:13px}
+.ide-actions button.pri{background:#2e9e6e;border-color:#2e9e6e;color:#fff}
+.ide-actions button:disabled{opacity:.5}
+.dbg{background:#181b21;border-top:1px solid #0d0f13}
+.dbgbody{padding:8px 12px 10px;color:#abb2bf;font-size:13.5px;line-height:1.5}
+.dbgbody h2{color:#f0f2f6;font:700 15px Inter,system-ui,sans-serif;margin:0 0 3px}
+.dbgbody b{color:#fff}
+.dbgbody .note{background:#222730;color:#c9ced8;border-left:3px solid var(--coral);border-radius:6px;font-size:12.5px;padding:6px 10px;margin:8px 0 0}
+.dbgbody .btns button{background:#262b34;color:#d7dae0;border:1px solid #333a46;padding:6px 12px;font-size:13px}
+.dbgbody .btns button.pri{background:var(--coral);border-color:var(--coral);color:#fff}
+.dbgbody .btns button:disabled{opacity:.4}
+.dbgbody code{background:#2a303a;color:#e6c07b}
+.console{background:#14161b;border-top:1px solid #0d0f13}
+.console.split{display:flex}.console .pane{flex:1;min-width:0}.console .pane+.pane{border-left:1px solid #20242c}
+.console .rows{padding:8px 12px;min-height:110px;max-height:230px;overflow:auto;color:#abb2bf}
+.console .rows .vr{border-bottom:1px dashed #2a303a;color:#abb2bf}.console .rows .vr b{color:#7ee787}
+.console .rows .lab{color:#7d8590}.console .rows .term{background:#0e1014;border:1px solid #20242c}
+.console .rows [style*="mut"]{color:#7d8590!important}
+@media(max-width:760px){.console.split{flex-direction:column}.console .pane+.pane{border-left:0;border-top:1px solid #20242c}}
+.ctabs{display:flex;gap:14px;padding:5px 12px;font:700 10.5px Inter,system-ui,sans-serif;letter-spacing:.08em;color:#7d8590;border-bottom:1px solid #20242c}.ctabs b{color:#d7dae0;border-bottom:2px solid var(--coral);padding-bottom:3px}
+#term{margin:0;padding:8px 12px;min-height:110px;max-height:230px;overflow:auto;font:12.5px/1.55 ui-monospace,Menlo,Consolas,monospace;color:#abb2bf;white-space:pre-wrap}
+#term .pr{color:#7be0b5}#term .er{color:#ff7b72}#term .ok{color:#7ee787}#term .dm{color:#7d8590}#term .wa{color:#e3b341}
+.statusbar{display:flex;gap:16px;background:#e8624a;color:#fff;font:600 11.5px Inter,system-ui,sans-serif;padding:3px 12px}.statusbar span:last-child{margin-left:auto}
 .msg{border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px}.msg.err{background:#fde7e4;border:1px solid #e8624a}.msg.ok{background:#e3f4ec;border:1px solid var(--green)}
-.rows div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--line);font-size:14px}.rows b{font-family:ui-monospace,monospace}
+.rows .vr{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--line);font-size:14px}.rows b{font-family:ui-monospace,monospace}
 .dots{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.dot{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;background:#fff;cursor:pointer}.dot.on{background:var(--coral);border-color:var(--coral);color:#fff}.dot.past{border-color:var(--coral);color:var(--coral)}
 .goal{font-size:14px;color:var(--mut)}code{background:#efe7d8;padding:1px 5px;border-radius:5px;font-size:13px}
 .term{background:var(--dark);color:#7be0b5;border-radius:8px;padding:8px 10px;font:14px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;min-height:44px}
 /* Bolt */
 #bolt{position:absolute;left:8px;bottom:8px;display:flex;align-items:flex-end;gap:6px;max-width:92%;pointer-events:none}
 #bolt svg{width:86px;height:96px;flex:none}#bolt.happy svg{animation:hop .5s 3}#bolt.sad svg{animation:shake .4s 2}
+#bubble.bad{background:#fde7e4;border-color:#e8624a;color:#8a2a1a;max-width:360px;font-size:14.5px;box-shadow:0 4px 14px #e8624a44}
 #bubble{background:#fff;border:2px solid var(--ink);border-radius:14px 14px 14px 2px;padding:7px 10px;font-size:14px;max-width:300px;margin-bottom:34px;animation:slide .3s}
 @keyframes hop{0%,100%{transform:none}50%{transform:translateY(-14px)}}@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-6px) rotate(-4deg)}75%{transform:translateX(6px) rotate(4deg)}}
 @keyframes slide{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
@@ -44,14 +92,88 @@ button.pri{background:var(--coral);border-color:var(--coral);color:#fff;font-wei
 @keyframes blink{50%{opacity:.3}}.blink{animation:blink .4s 3}
 .conf{position:fixed;top:-12px;width:10px;height:14px;z-index:50;pointer-events:none;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.8}}
+.modal{position:fixed;inset:0;background:#1d1f2480;display:grid;place-items:center;z-index:60;padding:16px}
+.mbox{width:min(440px,100%);position:relative}.mbox .win{margin:0;padding:22px;text-align:center;box-shadow:0 20px 50px #0005}.mbox .win .st{font-size:40px}.mbox .win .learn{text-align:left;font-size:15px}.mbox .win .row{display:flex;gap:8px;justify-content:center;margin-top:10px}
 .win{margin-top:8px;padding:10px;border-radius:10px;background:#fff7dd;border:2px solid var(--gold);animation:pop .5s}
 .win .st{font-size:26px;letter-spacing:4px;color:var(--gold)}.learn{background:#fff;border-radius:8px;padding:6px 8px;margin:6px 0;font-size:14px}
 .opt{display:block;width:100%;text-align:left;margin-top:6px;font:600 15px ui-monospace,monospace}.opt.right{background:#e3f4ec;border-color:var(--green)}.opt.wrong{background:#fde7e4;border-color:var(--coral)}
+.mission{background:#fff7dd;border:2px solid var(--gold);border-radius:12px;padding:10px 14px;display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.mission .mt{flex:1 1 280px;min-width:0}.mission .mt .lab{color:#9a6b00;font-weight:700}
+.mission .mg{font-size:15px;line-height:1.5;margin-top:2px}.mission .mg code{background:#fff;border:1px solid #ecd9a0}
+.mission .me{flex:0 1 220px;min-width:150px}.mission .me .lab{color:#9a6b00;font-weight:700}
+.mission .mo{background:#14161b;color:#7be0b5;border-radius:8px;padding:7px 10px;margin-top:2px;font:13px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+#goal{display:none}
+#popts{display:flex;gap:8px;flex-wrap:wrap}.opt{width:auto;min-width:90px;margin-top:6px}
+@media(min-width:761px){#side{overflow-y:auto}#side .ide{flex:1 0 440px}}
+/* full-height desktop layout */
+@media(min-width:761px){
+main{height:calc(100vh - 60px);min-height:620px;align-items:stretch;overflow:hidden}
+.colL{display:flex;flex-direction:column;min-height:0}
+.colL>section.card{flex:1;display:flex;flex-direction:column;min-height:0;overflow:auto}
+.colL #stage{flex:1;min-height:200px}
+.colL svg#svg{position:absolute;inset:0;width:100%;height:100%;max-height:none}
+#side{min-height:0}
+#side>.card:last-child{flex:1;min-height:0;display:flex;flex-direction:column}
+#side .ide{flex:1;min-height:0;display:flex;flex-direction:column}
+#side .ide-body{height:auto;flex:1;min-height:150px}
+#side .console .rows,#side #term{min-height:90px;max-height:170px}
+#chap{position:static;overflow:auto;min-height:0}
+#chap .ch{flex:1 0 auto;min-height:40px}
+}
+/* ---- editor: City of Code look (cream, black outlines, hard shadows) ---- */
+.ide{background:#fffdf8;border:3px solid #15161a;border-radius:14px;box-shadow:4px 4px 0 #15161a}
+.ide-bar{background:#f3ecda;border-bottom:3px solid #15161a;padding:8px 12px}
+.dots3 i{width:12px;height:12px;border:2px solid #15161a;background:#e8624a;box-sizing:border-box}.dots3 i:nth-child(2){background:#ffd978}.dots3 i:nth-child(3){background:#2e9e6e}
+.itab{background:#ffd978;color:#1d1f24;border:2px solid #15161a;border-radius:8px;box-shadow:2px 2px 0 #15161a;padding:3px 11px}
+.ibadge{background:#fffdf8;color:#1d1f24;border:2px solid #15161a;border-radius:6px;padding:2px 8px;letter-spacing:.06em}
+.ide-body{background:#fffdf8;color:#1d1f24}
+#gut{background:#f3ecda;color:#9a937f;box-shadow:inset -2px 0 0 #d9cfb8}
+#hl{color:#1d1f24}
+#ed{caret-color:#e8624a}
+#ed::selection{background:#ffd97899;-webkit-text-fill-color:transparent}
+#view{color:#1d1f24}
+#view div b{background:#f3ecda;color:#9a937f;box-shadow:inset -2px 0 0 #d9cfb8}
+#view .cur{background:#ffd97866;box-shadow:inset 4px 0 0 #e8624a}#view .bad{background:#fde7e4;box-shadow:inset 4px 0 0 #c4382a}
+.errline{background:#fde7e4;box-shadow:inset 4px 0 0 #c4382a;text-decoration:underline wavy #c4382a}
+.tk-k{color:#c4382a;font-weight:600}.tk-t{color:#2b6aa6}.tk-s{color:#2a7d4f}.tk-n{color:#b86e12}.tk-c{color:#9a937f;font-style:italic}.tk-f{color:#7a4ab0}.tk-p{color:#1c7c86}.tk-h{color:#2a7d4f}
+.ide-actions{background:#f3ecda;border-top:3px solid #15161a;padding:9px 11px}
+.ide-actions button,.dbgbody .btns button{background:#fffdf8;color:#1d1f24;border:2px solid #15161a;border-radius:8px;box-shadow:2px 2px 0 #15161a;font-weight:700;padding:6px 13px;font-size:13px}
+.ide-actions button:active,.dbgbody .btns button:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #15161a}
+.ide-actions button.pri{background:#2e9e6e;border-color:#15161a;color:#fff}
+.dbgbody .btns button.pri{background:#e8624a;border-color:#15161a;color:#fff}
+.ide-actions button:disabled,.dbgbody .btns button:disabled{opacity:.45;box-shadow:none}
+.dbg{background:#fbf7ef;border-top:3px solid #15161a}
+.dbgbody{color:#1d1f24}.dbgbody h2{color:#1d1f24}.dbgbody b{color:#1d1f24}
+.dbgbody .note{background:#fff3c9;color:#1d1f24;border:2px solid #15161a;border-left:5px solid #e8624a;border-radius:8px}
+.dbgbody code{background:#efe7d8;color:#a8402f}
+.ctabs{color:#9a937f;border-bottom:2px solid #e3dccf}.ctabs b{color:#1d1f24;border-bottom:3px solid #e8624a}
+.console{background:#fbf7ef;border-top:3px solid #15161a}.console .pane+.pane{border-left:3px solid #15161a}
+.dbg .ctabs{border-bottom:2px solid #15161a}
+#term{background:#1d1f24;color:#cfd6e0;margin:8px 10px;border:2px solid #15161a;border-radius:8px;box-shadow:2px 2px 0 #15161a;min-height:90px;max-height:210px}
+.console .rows{color:#1d1f24}.console .rows .vr{border-bottom:1px dashed #d9cfb8;color:#1d1f24}.console .rows .vr b{color:#2a7d4f}
+.console .rows .lab{color:#9a937f}.console .rows .term{background:#1d1f24;color:#7be0b5;border:2px solid #15161a}
+.console .rows [style*="mut"]{color:#8a8473!important}
+.statusbar{border-top:3px solid #15161a;font-weight:700}
+@media(max-width:760px){.console .pane+.pane{border-left:0;border-top:3px solid #15161a}}
+/* ---- layout fix: nothing in the editor column is clipped ---- */
+@media(min-width:761px){
+#side{overflow-y:auto;overflow-x:hidden;padding:0 6px 8px 0;scrollbar-gutter:stable}
+#side>.card:last-child{flex:1 1 0;min-height:430px;display:flex;flex-direction:column;padding:0;border:0;background:none;box-shadow:none}
+#side .ide{flex:1 1 0;min-height:430px;display:flex;flex-direction:column;overflow:hidden}
+#side .ide>*{flex:none}
+#side .ide .ide-body{flex:1 1 0;height:auto;min-height:120px!important}
+#side .dbg .dbgbody{padding:8px 14px 10px}
+#side .console{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+#side .console .pane{min-width:0;display:flex;flex-direction:column}
+#side #term{flex:none;height:clamp(110px,19vh,210px)!important;min-height:0!important;max-height:none!important;overflow:auto}
+#side .console .rows{height:clamp(110px,19vh,210px);min-height:0!important;max-height:none!important;overflow:auto}
+}
 </style></head><body>
-<header><a href="/" class="logo" style="text-decoration:none;color:inherit">C Code <span>Lab</span></a>
- <div class="stats"><span class="pill" id="xp">XP 0</span><span class="pill" id="stars">0 / 24 stars</span><button id="snd" title="sound on/off" style="padding:4px 10px">Sound: off</button></div>
- <div id="map"></div></header>
+<header><a href="/" class="logo" style="text-decoration:none;color:inherit">Code <span>Lab</span></a>
+ <div class="stats"><span id="langs" style="display:flex;gap:4px"><button class="lg" data-l="c">C</button><button class="lg" data-l="java">Java</button></span><span class="pill" id="xp">XP 0</span><span class="pill" id="stars">0 / 30 stars</span><button id="snd" title="sound on/off" style="padding:4px 10px">Sound: off</button></div>
+ </header>
 <main>
+<div class="colL" style="gap:14px;min-width:0">
 <section class="card">
  <div class="step"><div><div class="lab" id="lessonLab"></div><h2 id="title"></h2></div><span class="tag" id="state">WRITE</span></div>
  <div class="goal" id="goal" style="margin-bottom:8px"></div>
@@ -59,248 +181,22 @@ button.pri{background:var(--coral);border-color:var(--coral);color:#fff;font-wei
   <div id="bolt"><svg viewBox="0 0 86 96" id="boltsvg"></svg><div id="bubble"></div></div></div>
  <div class="lab" style="margin-top:10px">Steps of your program</div><div class="dots" id="dots"></div>
 </section>
-<aside style="display:flex;flex-direction:column;gap:14px">
- <div class="card"><div class="lab" id="stepLab">Step</div><h2 id="stepTitle" style="font-size:19px">Write your code</h2><div id="stepText"></div><div class="note" id="note" style="display:none"></div>
-  <div class="btns"><button id="back" disabled>Back</button><button class="pri" id="next" disabled>Next</button><button id="auto" disabled>Play all</button></div></div>
+</div>
+<aside id="side" style="display:flex;flex-direction:column;gap:14px">
+ <div class="mission" id="mission"></div>
+ <div id="msg" style="margin:-4px 0 0"></div>
  <div class="card" id="predictCard" style="display:none"><div class="lab">Predict first</div><div id="pq" style="font-weight:600;margin-top:2px"></div><div id="popts"></div></div>
- <div class="card"><div class="lab" id="codeLab">Your code (hello.c)</div>
-  <textarea id="ed" spellcheck="false"></textarea><div id="view"></div>
-  <div class="btns"><button class="pri" id="check">Check and run</button><button id="edit" style="display:none">Edit code</button><button id="hint">Hint (costs a star)</button><button id="solve">Show answer</button></div>
-  <div id="msg"></div><div id="winbox"></div></div>
- <div class="card"><div class="lab">Jars and output</div><div class="rows" id="rows"></div></div>
+ <div class="card" style="padding:0;background:none;border:0">
+  <div class="ide"><div class="ide-bar"><span class="dots3"><i></i><i></i><i></i></span><span class="itab" id="codeLab">hello.c</span><span class="ibadge" id="ibadge">C</span></div>
+   <div class="ide-body"><div id="gut"><div id="gutin"></div></div><div id="edwrap"><pre id="hl"></pre><textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div><div id="view"></div></div>
+   <div class="ide-actions"><button class="pri" id="check">&#9654; Run</button><button id="edit" style="display:none">Edit code</button><button id="hint">Hint (costs a star)</button><button id="solve">Show answer</button></div>
+   <div class="dbg"><div class="ctabs"><b>DEBUGGER</b><span id="stepLab" style="margin-left:auto">Step</span></div><div class="dbgbody"><h2 id="stepTitle">Write your code</h2><div id="stepText"></div><div class="note" id="note" style="display:none"></div>
+    <div class="btns"><button id="back" disabled>Back</button><button class="pri" id="next" disabled>Next</button><button id="auto" disabled>Play all</button></div></div></div>
+   <div class="console split"><div class="pane"><div class="ctabs"><b>TERMINAL</b><span>PROBLEMS</span></div><pre id="term"></pre></div><div class="pane"><div class="ctabs"><b>VARIABLES</b><span>OUTPUT</span></div><div class="rows" id="rows"></div></div></div>
+   <div class="statusbar"><span id="pos">Ln 1, Col 1</span><span id="sl">UTF-8</span><span id="slang">C</span></div></div>
+  <div id="winbox"></div></div>
 </aside>
+<nav class="card" id="chap" aria-label="Chapters"></nav>
 </main>
-<script>
-const HDR={'stdio.h':{lines:815},'stdlib.h':{lines:1301},'math.h':{lines:1096},'string.h':{lines:373}};
-const LEVELS=[
-{t:'Say hello',kind:'build',icon:'\u{1F528}',intro:'Hi, I am Bolt! I only know what you teach me. Teach me to say Hello.',
- goal:'Make the screen show <code>Hello, World!</code>. <code>printf</code> means "print formatted" and it lives in a library book. Each line ends with <code>;</code>.',
- start:'// type your program here\n',ans:'#include <stdio.h>\nint main(void) {\n  printf("Hello, World!\\n");\n  return 0;\n}\n',expect:'Hello, World!\n',
- hints:['Start with the book: #include <stdio.h>','Then open main: int main(void) {','Inside main: printf("Hello, World!\\n"); and return 0; then }'],
- learn:'#include borrows a library book. printf shouts text. A ; ends every sentence.'},
-{t:'Predict: coins',kind:'predict',icon:'\u{1F52E}',intro:'Read my code first. Guess what I will shout. No peeking!',
- goal:'Read the program, pick what the robot will print, then watch it run to check your guess.',
- start:'#include <stdio.h>\nint main(void) {\n  int coins = 5;\n  coins = coins + 3;\n  printf("%d\\n", coins);\n  return 0;\n}\n',ans:null,expect:'8\n',
- q:'What does the robot print?',opts:['8','5','53'],correct:'8',
- hints:['Start with the jar value, then follow each line.','The jar starts at 5. Line 4 adds 3.','5 + 3 = 8'],
- learn:'= means "put into the jar". coins = coins + 3 takes the old value, adds 3, and stores the new value.'},
-{t:'Make a jar',kind:'build',icon:'\u{1F528}',intro:'A jar holds one number. Name it, fill it, shout it.',
- goal:'Make a jar <code>age</code> holding 25 and shout <code>Age is 25</code>. <code>int age = 25;</code> makes a whole-number jar. <code>%d</code> is the hole where the jar value goes.',
- start:'#include <stdio.h>\nint main(void) {\n  // make the jar, then shout it\n  return 0;\n}\n',ans:'#include <stdio.h>\nint main(void) {\n  int age = 25;\n  printf("Age is %d\\n", age);\n  return 0;\n}\n',expect:'Age is 25\n',
- hints:['Make the jar: int age = 25;','Shout it: printf("Age is %d\\n", age);','Both go between the { } of main.'],
- learn:'int makes a whole-number jar. %d inside printf is a hole filled by the jar value.'},
-{t:'Bug hunt: ;',kind:'bug',icon:'\u{1F41E}',intro:'Uh oh, my code has a bug and I refuse to start! Find it.',
- goal:'This program will not run. Find the mistake and fix it so the screen shows <code>Bug fixed!</code>. Hint: compilers are picky about punctuation.',
- start:'#include <stdio.h>\nint main(void) {\n  printf("Bug fixed!\\n")\n  return 0;\n}\n',ans:'#include <stdio.h>\nint main(void) {\n  printf("Bug fixed!\\n");\n  return 0;\n}\n',expect:'Bug fixed!\n',
- hints:['Read the red error message. It names the line.','Line 3 is missing something at the end.','Add ; after the closing )'],
- learn:'A missing ; stops the whole compile. The robot never starts, just like in real C.'},
-{t:'Change the jar',kind:'build',icon:'\u{1F528}',intro:'Jars can change. The old number is thrown away.',
- goal:'age starts at 25, becomes one more, and the screen shows <code>Age is 25</code> then <code>Next year: 26</code>. <code>age = age + 1;</code> takes the jar value, adds 1 and puts it back.',
- start:'#include <stdio.h>\nint main(void) {\n  int age = 25;\n  printf("Age is %d\\n", age);\n  // add 1 to the jar, then shout again\n  return 0;\n}\n',
- ans:'#include <stdio.h>\nint main(void) {\n  int age = 25;\n  printf("Age is %d\\n", age);\n  age = age + 1;\n  printf("Next year: %d\\n", age);\n  return 0;\n}\n',expect:'Age is 25\nNext year: 26\n',
- hints:['One new line changes the jar: age = age + 1;','Then print again with printf.','Put both lines after the first printf.'],
- learn:'age = age + 1; means: read the jar, add 1, store it back. The jar always holds only the newest value.'},
-{t:'Predict: double',kind:'predict',icon:'\u{1F52E}',intro:'Careful. Order matters!',
- goal:'Follow every line in order. Pick the printed number.',
- start:'#include <stdio.h>\nint main(void) {\n  int x = 3;\n  x = x * 2;\n  x = x + 1;\n  printf("%d\\n", x);\n  return 0;\n}\n',ans:null,expect:'7\n',
- q:'What does the robot print?',opts:['7','6','10'],correct:'7',
- hints:['Trace x line by line.','x starts at 3, then x * 2.','3 * 2 = 6, then 6 + 1 = 7'],
- learn:'Run lines top to bottom and update the jar after each one. * means multiply.'},
-{t:'Bug hunt: names',kind:'bug',icon:'\u{1F41E}',intro:'This one looks right to me but the robot says a jar is missing...',
- goal:'Fix the program so the screen shows <code>Score: 10</code>. Jar names must match exactly, letter by letter.',
- start:'#include <stdio.h>\nint main(void) {\n  int score = 10;\n  printf("Score: %d\\n", scor);\n  return 0;\n}\n',ans:'#include <stdio.h>\nint main(void) {\n  int score = 10;\n  printf("Score: %d\\n", score);\n  return 0;\n}\n',expect:'Score: 10\n',
- hints:['Read the error: which jar does not exist?','Compare the name in printf with the jar name.','scor should be score'],
- learn:'A jar name must match exactly. One missing letter means a different (unknown) jar.'},
-{t:'Boss: two jars',kind:'build',icon:'\u{1F451}',intro:'Boss level! Two jars, three answers.',
- goal:'Make jars <code>a = 10</code> and <code>b = 4</code>. Print three lines: <code>Sum: 14</code>, <code>Difference: 6</code>, <code>Product: 40</code>. You can do maths right inside printf, like <code>a + b</code>.',
- start:'#include <stdio.h>\nint main(void) {\n  // make a and b, then print three lines\n  return 0;\n}\n',
- ans:'#include <stdio.h>\nint main(void) {\n  int a = 10;\n  int b = 4;\n  printf("Sum: %d\\n", a + b);\n  printf("Difference: %d\\n", a - b);\n  printf("Product: %d\\n", a * b);\n  return 0;\n}\n',expect:'Sum: 14\nDifference: 6\nProduct: 40\n',
- hints:['Make two jars: int a = 10; and int b = 4;','printf("Sum: %d\\n", a + b);','Use a - b and a * b for the other two lines.'],
- learn:'You can put a sum straight into printf. + - * / % all work on jars.'}
-];
-// ---------- compiler (tiny C subset): returns {errors:[{line,msg}], trace} ----------
-function compile(src){
-  const L=src.split('\n'),errs=[],tr=[],vars=new Set(),inc=new Set();
-  let sawMain=false,inMain=false,closed=false,depth=0;
-  const E=(i,m)=>errs.push({line:i+1,msg:m});
-  const tokens=(s)=>s.match(/\d+|[A-Za-z_]\w*|[()+\-*/%]|\S/g)||[];
-  function expr(s,i){ // returns function(env)->value or null on error
-    const t=tokens(s);let p=0,bad=false;
-    const fail=m=>{if(!bad)E(i,m);bad=true;return ()=>0};
-    function prim(){const k=t[p++];if(k===undefined)return fail('The line stops in the middle of a sum.');
-      if(/^\d+$/.test(k)){const v=+k;return ()=>v}
-      if(k==='('){const e=add();if(t[p++]!==')')return fail('A ( was opened but never closed with ).');return e}
-      if(k==='-'){const e=prim();return env=>-e(env)}
-      if(/^[A-Za-z_]/.test(k)){if(!vars.has(k))return fail(`The jar "${k}" does not exist yet. Make it first, for example: int ${k} = 0;`);return env=>env[k]}
-      return fail(`I did not expect "${k}" here.`)}
-    function mul(){let a=prim();while(['*','/','%'].includes(t[p])){const o=t[p++],b=prim(),x=a;a=(env)=>{const l=x(env),r=b(env);if(o!=='*'&&r===0)throw new Error('Divide by zero');return o==='*'?(l*r)|0:o==='/'?(l/r)|0:l%r};}return a}
-    function add(){let a=mul();while(['+','-'].includes(t[p])){const o=t[p++],b=mul(),x=a;a=env=>o==='+'?(x(env)+b(env))|0:(x(env)-b(env))|0}return a}
-    const e=add();if(!bad&&p<t.length)fail(`I did not expect "${t[p]}" here. Did you forget an operator like + or -?`);
-    return bad?null:e}
-  function splitArgs(s){const a=[];let d=0,q=false,cur='';for(const ch of s){if(ch==='"')q=!q;if(!q&&ch==='(')d++;if(!q&&ch===')')d--;if(!q&&d===0&&ch===','){a.push(cur);cur=''}else cur+=ch}a.push(cur);return a}
-  for(let i=0;i<L.length;i++){
-    let raw=L[i],s=raw.replace(/\/\/.*$/,'').trim();if(!s)continue;let m;
-    if(s[0]==='#'){
-      if(!(m=s.match(/^#include\s*<([\w.]+)>$/)))E(i,'An include line looks like this: #include <stdio.h>');
-      else if(!HDR[m[1]])E(i,`There is no book named "${m[1]}" on the shelf. Try stdio.h`);
-      else{if(sawMain)E(i,'Books are borrowed at the top, before main.');inc.add(m[1]);tr.push({line:i+1,type:'include',name:m[1]})}continue}
-    if(!sawMain){
-      if(/^int\s+main\s*\(\s*(void)?\s*\)\s*\{?$/.test(s)){sawMain=true;inMain=true;if(s.endsWith('{'))depth=1;else{const nx=(L[i+1]||'').trim();if(nx!=='{')E(i,'main needs an opening { to start its body.');}continue}
-      E(i,'Start with #include lines, then "int main(void) {". Everything else goes inside main.');continue}
-    if(s==='{'&&depth===0){depth=1;continue}
-    if(s==='}'){if(depth===0)E(i,'This } closes something that was never opened.');else{depth=0;closed=true}continue}
-    if(closed){E(i,'Code after the closing } of main is not allowed here.');continue}
-    if(depth===0){E(i,'Open main with { first.');continue}
-    if(!s.endsWith(';')){E(i,'This line is missing ; at the end. Meaning: ; is the full stop of a C sentence.');continue}
-    const body=s.slice(0,-1).trim();
-    if(m=body.match(/^int\s+([A-Za-z_]\w*)\s*(?:=\s*(.+))?$/)){
-      const n=m[1];if(vars.has(n)){E(i,`The jar "${n}" already exists. Use ${n} = ...; to change it.`);continue}
-      if(m[2]!==undefined){const e=expr(m[2],i);if(!e)continue;vars.add(n);tr.push({line:i+1,type:'decl',name:n,fn:e})}
-      else{vars.add(n);tr.push({line:i+1,type:'decl',name:n,fn:()=>0,empty:true})}continue}
-    if(m=body.match(/^([A-Za-z_]\w*)\s*=\s*(.+)$/)){
-      if(!vars.has(m[1])){E(i,`The jar "${m[1]}" does not exist yet. Make it first: int ${m[1]} = 0;`);continue}
-      const e=expr(m[2],i);if(e)tr.push({line:i+1,type:'set',name:m[1],fn:e});continue}
-    if(m=body.match(/^(printf|puts)\s*\((.*)\)$/)){
-      if(!inc.has('stdio.h')){E(i,`The robot does not know "${m[1]}". Borrow the book first: #include <stdio.h> at the top.`);continue}
-      const a=splitArgs(m[2]);const f=a[0].trim();
-      if(!/^"([^"\\]|\\.)*"$/.test(f)){E(i,'The first thing inside ( ) must be text in double quotes "like this".');continue}
-      const fmt=f.slice(1,-1);const holes=(fmt.replace(/%%/g,'').match(/%[a-z]/g)||[]);
-      if(holes.some(h=>h!=='%d')){E(i,'Only %d (a whole number) is supported in this lab.');continue}
-      if(m[1]==='printf'&&holes.length!==a.length-1){E(i,`The text has ${holes.length} %d hole(s) but you gave ${a.length-1} jar(s) or number(s).`);continue}
-      const fns=a.slice(1).map(x=>expr(x.trim(),i));if(fns.some(x=>!x))continue;
-      tr.push({line:i+1,type:'print',fmt,fns,puts:m[1]==='puts'});continue}
-    if(m=body.match(/^return\s+(.+)$/)){const e=expr(m[1],i);if(e)tr.push({line:i+1,type:'return',fn:e});continue}
-    const w=(body.match(/^([A-Za-z_]\w*)\s*\(/)||[])[1];
-    E(i,w?`The robot does not know "${w}". Did you mean printf?`:`I cannot read this line: ${body}`)
-  }
-  if(!sawMain)E(L.length-1,'There is no main. Every C program starts at: int main(void) {');
-  else if(!closed&&!errs.length)E(L.length-1,'The closing } of main is missing at the end.');
-  return {errors:errs,trace:tr};
-}
-function unesc(s){return s.replace(/\\n/g,'\n').replace(/\\t/g,'\t').replace(/\\"/g,'"').replace(/\\\\/g,'\\').replace(/%%/g,'%')}
-// run: replay into states
-function execute(trace){
-  const env={},states=[],vars=[],out=[],incs=[];let runErr=null;
-  for(const ev of trace){
-    const before=env[ev.name];
-    try{
-      if(ev.type==='include')incs.push(ev.name);
-      else if(ev.type==='decl'){env[ev.name]=ev.empty?0:ev.fn(env);vars.push(ev.name)}
-      else if(ev.type==='set')env[ev.name]=ev.fn(env);
-      else if(ev.type==='print'){let k=0;const txt=ev.fmt.replace(/%%/g,'\u0001').replace(/%d/g,()=>String(ev.fns[k++](env))).replace(/\u0001/g,'%');out.push(unesc(txt)+(ev.puts?'\n':''))}
-      else if(ev.type==='return'){ev.code=ev.fn(env)}
-    }catch(e){runErr={line:ev.line,msg:e.message};states.push({ev,env:{...env},vars:[...vars],out:out.join(''),incs:[...incs],err:e.message});break}
-    states.push({ev,env:{...env},vars:[...vars],out:out.join(''),incs:[...incs],changed:ev.name||null,old:ev.type==='set'?before:undefined});
-  }
-  return states}
-
-// ---------- state ----------
-let LV=0,trace=[],K=-1,ok=false,timer=null,state='write',attempts=0,hintsUsed=0,usedAnswer=false,predicted=false,sound=false,wrongGuess=0,done=false;
-let SAVE={stars:{},xp:0};try{const j=localStorage.getItem('cl_save');if(j)SAVE=JSON.parse(j)}catch(e){}
-const $=id=>document.getElementById(id);
-const persist=()=>{try{localStorage.setItem('cl_save',JSON.stringify(SAVE))}catch(e){}};
-const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-// ---------- sound ----------
-let AC=null;function beep(f,d=.12,t='sine',v=.07,when=0){if(!sound)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=t;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(AC.destination);const t0=AC.currentTime+when;o.start(t0);g.gain.exponentialRampToValueAtTime(.0001,t0+d);o.stop(t0+d)}catch(e){}}
-const sfx={step:()=>beep(520,.08),ok:()=>[523,659,784,1046].forEach((f,i)=>beep(f,.18,'triangle',.08,i*.09)),bad:()=>{beep(140,.25,'sawtooth',.06);beep(110,.3,'sawtooth',.06,.12)},book:()=>{beep(330,.1);beep(440,.1,'sine',.07,.1)}};
-$('snd').onclick=()=>{sound=!sound;$('snd').textContent='Sound: '+(sound?'on':'off');if(sound)sfx.step()};
-// ---------- Bolt ----------
-function bolt(mood){const eyes={idle:'<circle cx="32" cy="36" r="6" fill="#7be0b5"/><circle cx="54" cy="36" r="6" fill="#7be0b5"/>',happy:'<path d="M26 40q6-12 12 0M48 40q6-12 12 0" stroke="#7be0b5" stroke-width="4" fill="none" stroke-linecap="round"/>',sad:'<path d="M27 32l10 10M37 32l-10 10M49 32l10 10M59 32l-10 10" stroke="#ff8a78" stroke-width="4" stroke-linecap="round"/>',think:'<circle cx="32" cy="36" r="6" fill="#7be0b5"/><circle cx="54" cy="36" r="3" fill="#7be0b5"/>'}[mood];
- const mouth={idle:'<path d="M34 56q9 5 18 0" stroke="#7be0b5" stroke-width="3" fill="none" stroke-linecap="round"/>',happy:'<path d="M30 52q13 16 26 0z" fill="#7be0b5"/>',sad:'<path d="M34 60q9-6 18 0" stroke="#ff8a78" stroke-width="3" fill="none" stroke-linecap="round"/>',think:'<path d="M36 58h14" stroke="#7be0b5" stroke-width="3" stroke-linecap="round"/>'}[mood];
- $('boltsvg').innerHTML=`<line x1="43" y1="6" x2="43" y2="16" stroke="#23252b" stroke-width="3"/><circle cx="43" cy="6" r="5" fill="${mood==='sad'?'#ff8a78':'#e8624a'}"/><rect x="13" y="16" width="60" height="54" rx="16" fill="#23252b" stroke="#15161a" stroke-width="3"/><rect x="20" y="24" width="46" height="40" rx="10" fill="#15161a"/>${eyes}${mouth}<rect x="22" y="72" width="42" height="18" rx="6" fill="#e8624a" stroke="#15161a" stroke-width="3"/>`;
- $('bolt').className=mood==='happy'?'happy':mood==='sad'?'sad':''}
-function say(html,mood='idle'){bolt(mood);const b=$('bubble');b.style.animation='none';void b.offsetWidth;b.style.animation='';b.innerHTML=html}
-function confetti(){const cols=['#e8624a','#f2b134','#2e9e6e','#4a7bd6','#b05bd6'];for(let i=0;i<70;i++){const d=document.createElement('div');d.className='conf';d.style.left=Math.random()*100+'vw';d.style.background=cols[i%5];d.style.animationDuration=(1.6+Math.random()*1.6)+'s';d.style.animationDelay=Math.random()*.4+'s';d.style.width=(6+Math.random()*7)+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),4000)}}
-// ---------- explanations ----------
-const EXPL=s=>{const e=s.ev;
- if(s.err)return['Run stopped',`I hit a problem: ${s.err}.`,'Meaning: the code was valid but one step is impossible. Example: dividing by 0.',`Oops: ${s.err}`];
- if(e.type==='include')return['Borrow the book',`The compiler pastes <b>${e.name}</b> into your file (${HDR[e.name].lines} lines).`,'Meaning: #include pastes another file here. Example: stdio.h teaches me how to call printf.',`Thanks! Now I know the printf tool.`];
- if(e.type==='decl')return['Make a jar',`A jar named <b>${e.name}</b> is made and <b>${s.env[e.name]}</b> is put inside.`,'Meaning: int = a jar for whole numbers. Example: int age = 25; makes a jar age holding 25.',`New jar: <b>${e.name}</b> = ${s.env[e.name]}`];
- if(e.type==='set')return['Change the jar',`The jar <b>${e.name}</b> was ${s.old} and now holds <b>${s.env[e.name]}</b>.`,'Meaning: = means "put into the jar", not "is equal to". Example: age = age + 1; adds one.',`${e.name}: ${s.old} → ${s.env[e.name]}`];
- if(e.type==='print')return['Bolt shouts',`The screen shows: <b>${esc(s.out.split('\n').filter(Boolean).slice(-1)[0]||'')}</b>`,'Meaning: printf sends text to the screen; %d is a hole filled by a jar value.',`${esc(s.out.split('\n').filter(Boolean).slice(-1)[0]||'')}`];
- return['Finished','main returns '+(e.code??0)+', so I stop. 0 means everything went fine.','Meaning: return gives a result back to whoever started the program.','All done!']};
-// ---------- isometric drawing ----------
-const ox=190,oy=120,TW=46,TH=23,TZ=40;
-const P=(x,y,z=0)=>[ox+(x-y)*TW,oy+(x+y)*TH-z*TZ];
-const pts=a=>a.map(p=>p.join(',')).join(' ');
-function cube(x,y,w,d,h,z0,fill,opt={}){
- const top=[P(x,y,z0+h),P(x+w,y,z0+h),P(x+w,y+d,z0+h),P(x,y+d,z0+h)],l=[P(x,y+d,z0+h),P(x+w,y+d,z0+h),P(x+w,y+d,z0),P(x,y+d,z0)],r=[P(x+w,y,z0+h),P(x+w,y+d,z0+h),P(x+w,y+d,z0),P(x+w,y,z0)];
- return `<g class="${opt.cls||''}"><polygon points="${pts(l)}" fill="${fill}" stroke="#15161a" stroke-width="2.5" stroke-linejoin="round"/><polygon points="${pts(r)}" fill="${opt.hatch?'url(#hatch)':fill}" stroke="#15161a" stroke-width="2.5" stroke-linejoin="round"/><polygon points="${pts(top)}" fill="${opt.top||'#fffdf8'}" stroke="#15161a" stroke-width="2.5" stroke-linejoin="round"/>`}
-const cubeEnd='</g>';
-function pill(x,y,t,o={}){const w=String(t).length*9.2+26;return `<g class="${o.cls||''}"><rect x="${x-w/2}" y="${y-16}" width="${w}" height="32" rx="9" fill="${o.bg||'#23252b'}" stroke="${o.st||'none'}" stroke-width="2"/><text x="${x}" y="${y+5.5}" text-anchor="middle" fill="${o.fg||'#fff'}" font-family="Inter,system-ui" font-weight="600" font-size="16">${esc(t)}</text></g>`}
-function faceText(x,y,z,t,o={}){const a=P(x,y,z),fs=o.fs||14,nat=String(t).length*fs*0.62,tl=o.w?Math.min(nat,o.w*TW):nat;return `<text transform="translate(${a[0]},${a[1]}) skewY(26.565)" font-family="ui-monospace,Menlo,monospace" font-size="${fs}" font-weight="700" fill="${o.fill||'#fff'}" textLength="${tl}" lengthAdjust="spacingAndGlyphs">${esc(t)}</text>`}
-function draw(s){
- let g=`<defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#fbe3dc"/><rect width="4" height="9" fill="#e8624a"/></pattern></defs>`;
- for(let i=-1;i<=9;i++){g+=`<polyline points="${pts([P(i,-1),P(i,9)])}" stroke="#eadfcc" fill="none"/><polyline points="${pts([P(-1,i),P(9,i)])}" stroke="#eadfcc" fill="none"/>`}
- const vars=s?s.vars:[],incs=s?s.incs:[],J0=[3.7,3.7];
- if(incs.length){const W=Math.max(1.6,incs.length*1.4+0.2);g+=cube(-0.2,0,W,1.1,0.25,0,'#b98a5a',{top:'#dcb98a'})+cubeEnd;
-  incs.forEach((n,i)=>{const h=1.3+HDR[n].lines/2200,x=0.05+i*1.4,fresh=s&&s.ev.type==='include'&&s.ev.name===n;
-   g+=cube(x,0.1,1.3,0.9,h,0.25,'#e8624a',{top:'#fbe3dc',cls:fresh?'drop':''})+faceText(x+0.1,1.0,0.25+h-0.4,n,{fs:15,w:1.1})+faceText(x+0.1,1.0,0.43,HDR[n].lines+' lines',{fs:11,w:1.1})+cubeEnd});
-  const tot=incs.reduce((a,n)=>a+HDR[n].lines,0),q=P(W+0.4,0.4,0.2);g+=pill(q[0]+70,q[1]+48,`+${tot} lines pasted`,{bg:'#e8624a'})}
- if(vars.length){const jl=P(J0[0]-0.2,J0[1]+2.6,0);g+=`<text x="${jl[0]-4}" y="${jl[1]-4}" font-size="12" font-weight="700" fill="#6a6559" font-family="Inter,system-ui">JARS (variables)</text>`}
- vars.forEach((n,i)=>{const v=s.env[n],ch=s.changed===n,x=J0[0]+(i%4)*1.5+Math.floor(i/4)*0.1,y=J0[1]+Math.floor(i/4)*1.6,created=ch&&s.ev.type==='decl';
-  g+=cube(x,y,1.3,1.1,1.2,0,'#23252b',{hatch:true,cls:created?'pop':''})+faceText(x+0.1,y+1.1,0.55,n,{fs:15,w:1.1})+cubeEnd;
-  const t=P(x+0.65,y+0.55,1.2),txt=ch&&s.ev.type==='set'&&s.old!==undefined&&s.old!==v?`${s.old} → ${v}`:String(v);
-  g+=`<line x1="${t[0]}" y1="${t[1]-4}" x2="${t[0]}" y2="${t[1]-22}" stroke="#23252b" stroke-width="2.5"/>`+pill(t[0],t[1]-38,txt,{bg:ch?'#e8624a':'#fff',fg:ch?'#fff':'#23252b',st:'#23252b',cls:ch?'blink':''})});
- if(state==='error')g+=`<rect x="40" y="170" width="460" height="170" rx="16" fill="#fffdf8f2" stroke="#e8624a" stroke-width="3"/><text x="270" y="235" text-anchor="middle" font-size="26" font-weight="700" fill="#e8624a" font-family="Georgia,serif">Mistake in the code</text><text x="270" y="275" text-anchor="middle" font-size="18" fill="#23252b" font-family="Inter,system-ui">The compiler stopped.</text><text x="270" y="305" text-anchor="middle" font-size="18" fill="#23252b" font-family="Inter,system-ui">Bolt never started, so nothing moved.</text>`;
- else if(!s&&state==='write'&&LEVELS[LV].kind!=='predict')g+=pill(270,30,'Write code, then press Check and run',{bg:'#fff',fg:'#6a6559',st:'#e3dccf'});
- $('svg').innerHTML=g}
-// ---------- UI ----------
-function totalStars(){return Object.values(SAVE.stars).reduce((a,b)=>a+b,0)}
-function hud(){$('xp').textContent='XP '+SAVE.xp;$('stars').textContent=totalStars()+' / '+LEVELS.length*3+' stars';
- $('map').innerHTML=LEVELS.map((l,i)=>`<button class="node ${i===LV?'on':''}" data-i="${i}" title="${l.t}"><small>${'★'.repeat(SAVE.stars[i]||0)}${'☆'.repeat(3-(SAVE.stars[i]||0))}</small><b>${l.icon} ${i+1}</b></button>`).join('');
- document.querySelectorAll('.node').forEach(b=>b.onclick=()=>setLevel(+b.dataset.i))}
-function setLevel(i){LV=i;const lv=LEVELS[i];stop();attempts=0;hintsUsed=0;usedAnswer=false;predicted=false;wrongGuess=0;done=false;
- $('title').textContent=lv.t;$('lessonLab').textContent=`Level ${i+1} of ${LEVELS.length} - ${{build:'Build',bug:'Bug hunt',predict:'Predict'}[lv.kind]}`;$('goal').innerHTML=lv.goal;
- $('ed').value=lv.start;$('ed').readOnly=lv.kind==='predict';$('codeLab').textContent=lv.kind==='predict'?'Read this code (hello.c)':'Your code (hello.c)';
- $('hint').style.display=lv.kind==='predict'?'none':'inline-block';$('solve').style.display=lv.kind==='predict'?'none':'inline-block';
- const pc=$('predictCard');if(lv.kind==='predict'){pc.style.display='block';$('pq').textContent=lv.q;$('popts').innerHTML=lv.opts.map(o=>`<button class="opt" data-o="${o}">${o}</button>`).join('');
-  document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>guess(b))}else pc.style.display='none';
- hud();backToEdit();say(lv.intro,'idle');
- if(lv.kind==='predict'){$('check').disabled=true;$('check').textContent='Answer first'}else{$('check').disabled=false;$('check').textContent='Check and run'}}
-function guess(b){const lv=LEVELS[LV];if(b.dataset.o===lv.correct){b.classList.add('right');predicted=true;sfx.ok();say('Yes! You read it like a computer. Press Run to watch.','happy');$('check').disabled=false;$('check').textContent='Run it and see';document.querySelectorAll('.opt').forEach(o=>o.disabled=true)}
- else{b.classList.add('wrong');b.disabled=true;wrongGuess++;sfx.bad();say('Not quite. Trace the jar line by line and try again.','sad')}}
-function backToEdit(){stop();trace=[];K=-1;ok=false;state='write';$('view').style.display='none';$('ed').style.display='block';$('edit').style.display='none';$('check').style.display='inline-block';$('msg').innerHTML='';$('winbox').innerHTML='';
- $('state').textContent=LEVELS[LV].kind==='predict'?'PREDICT':'WRITE';$('state').style.background='';$('stepLab').textContent='Step';$('stepTitle').textContent=LEVELS[LV].kind==='predict'?'Guess before you run':'Write your code';
- $('stepText').innerHTML=LEVELS[LV].kind==='predict'?'Read the code, then pick the printed output on the right.':'Type the code below, then press <b>Check and run</b>. If the code has a mistake, Bolt will not start.';$('note').style.display='none';
- ['back','next','auto'].forEach(i=>$(i).disabled=true);$('dots').innerHTML='<span class="goal">Steps appear here once your code compiles.</span>';$('rows').innerHTML='<div style="color:var(--mut)">Nothing yet.</div>';draw(null)}
-function showCode(hl,badLine){const L=$('ed').value.split('\n');$('view').innerHTML=L.map((t,i)=>`<div class="${i+1===hl?'cur':''} ${i+1===badLine?'bad':''}"><b>${i+1}</b>${esc(t)||' '}</div>`).join('');const c=$('view').querySelector('.cur,.bad');if(c)c.scrollIntoView({block:'nearest'})}
-$('check').onclick=()=>{
- const r=compile($('ed').value);stop();attempts++;
- $('view').style.display='block';$('ed').style.display='none';$('edit').style.display=LEVELS[LV].kind==='predict'?'none':'inline-block';$('check').style.display='none';$('winbox').innerHTML='';
- if(r.errors.length){ok=false;state='error';K=-1;const e=r.errors[0];showCode(0,e.line);sfx.bad();
-  $('state').textContent='NOT RUN';$('state').style.background='#fde7e4';
-  $('msg').innerHTML=`<div class="msg err"><b>Compile error on line ${e.line}</b><br>${e.msg}<br><span style="color:var(--mut)">Nothing ran. Press "Edit code", fix it, and check again.</span></div>`;
-  $('stepLab').textContent='Stopped';$('stepTitle').textContent='Bolt never started';$('stepText').innerHTML=`The compiler found a mistake, so no step is performed.${r.errors.length>1?` (${r.errors.length} mistakes found; fix the first one first.)`:''}`;$('note').style.display='none';
-  $('dots').innerHTML='';['back','next','auto'].forEach(i=>$(i).disabled=true);$('rows').innerHTML='<div style="color:var(--mut)">Nothing ran.</div>';draw(null);say(`Line ${e.line} confuses me. Read the red message!`,'sad');return}
- ok=true;state='run';trace=execute(r.trace);K=-1;$('state').textContent='READY';$('state').style.background='';
- $('msg').innerHTML=`<div class="msg ok"><b>Compiled.</b> ${trace.length} steps. Press Next to run them one by one.</div>`;
- $('dots').innerHTML=trace.map((s,i)=>`<div class="dot" data-i="${i}">${i+1}</div>`).join('');document.querySelectorAll('.dot').forEach(d=>d.onclick=()=>go(+d.dataset.i));
- ['next','auto'].forEach(i=>$(i).disabled=false);$('back').disabled=true;showCode(0);go(-1);say('Compiled! Press Next and watch me work.','happy')};
-function go(k){const prev=K;K=Math.max(-1,Math.min(trace.length-1,k));const s=K>=0?trace[K]:null;
- draw(s);showCode(s?s.ev.line:0);document.querySelectorAll('.dot').forEach((d,i)=>d.className='dot '+(i===K?'on':i<K?'past':''));
- $('back').disabled=K<0;$('next').disabled=K>=trace.length-1;
- if(!s){$('state').textContent='READY';$('stepLab').textContent='Step 0 / '+trace.length;$('stepTitle').textContent='Ready';$('stepText').textContent='Press Next to run the first line.';$('note').style.display='none';$('rows').innerHTML='<div style="color:var(--mut)">Nothing yet.</div>';return}
- const [t,body,note,speech]=EXPL(s);$('state').textContent=s.err?'ERROR':'RUNNING';$('stepLab').textContent=`Step ${K+1} / ${trace.length}`;$('stepTitle').textContent=t;$('stepText').innerHTML=body;$('note').innerHTML=note;$('note').style.display='block';
- $('rows').innerHTML=s.vars.map(n=>`<div><span>jar ${n}</span><b>${s.env[n]}</b></div>`).join('')+`</div><div class="lab" style="margin-top:10px">Output on screen</div><div class="term">${esc(s.out)||'(nothing printed yet)'}</div><div>`;
- if(K!==prev){if(s.ev.type==='include')sfx.book();else sfx.step()}
- say(speech,s.err?'sad':s.ev.type==='print'?'happy':'think');
- if(K===trace.length-1&&!done)finish(s)}
-function finish(s){const lv=LEVELS[LV];if(s.err){say('I crashed. Fix the code and try again.','sad');return}
- if(s.out===lv.expect){done=true;
-  let st=usedAnswer?1:(attempts<=1&&hintsUsed===0&&wrongGuess===0?3:(attempts<=3&&hintsUsed<=1&&wrongGuess<=1?2:1));
-  const old=SAVE.stars[LV]||0,gain=Math.max(0,st-old);if(st>old)SAVE.stars[LV]=st;SAVE.xp+=10*gain+(old?0:20);persist();hud();sfx.ok();confetti();say('YES! Goal reached!','happy');
-  $('msg').innerHTML='';$('winbox').innerHTML=`<div class="win"><div class="st">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div><b>Level cleared! ${usedAnswer?'(answer shown, 1 star)':''}</b><div class="learn"><b>You learned:</b> ${lv.learn}</div><button class="pri" id="nx">${LV<LEVELS.length-1?'Next level':'Play again from level 1'}</button></div>`;
-  $('nx').onclick=()=>setLevel((LV+1)%LEVELS.length);$('winbox').scrollIntoView({behavior:'smooth',block:'nearest'})}
- else{sfx.bad();say('It ran, but the screen is not the goal yet.','sad');$('msg').innerHTML=`<div class="msg err"><b>It ran, but it is not the goal yet.</b><br>Goal: <code>${esc(lv.expect).replace(/\n/g,' ⏎ ')}</code><br>Yours: <code>${esc(s.out).replace(/\n/g,' ⏎ ')||'(empty)'}</code></div>`}}
-function stop(){if(timer){clearInterval(timer);timer=null}$('auto').textContent='Play all'}
-$('next').onclick=()=>go(K+1);$('back').onclick=()=>go(K-1);
-$('auto').onclick=()=>{if(timer){stop();return}if(K>=trace.length-1)go(-1);$('auto').textContent='Pause';timer=setInterval(()=>{if(K>=trace.length-1){stop();return}go(K+1)},1300)};
-$('edit').onclick=()=>{const v=$('ed').value;backToEdit();$('ed').value=v;say('Fix it and press Check again.','think')};
-$('solve').onclick=()=>{if(!confirm('Show the answer? You will only get 1 star for this level.'))return;usedAnswer=true;backToEdit();$('ed').value=LEVELS[LV].ans;say('Here is the answer. Read it, then press Check and run.','think')};
-$('hint').onclick=()=>{const lv=LEVELS[LV];const h=lv.hints[Math.min(hintsUsed,lv.hints.length-1)];hintsUsed++;say('Hint '+Math.min(hintsUsed,lv.hints.length)+': '+esc(h),'think')};
-$('ed').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const t=e.target,s=t.selectionStart;t.value=t.value.slice(0,s)+'  '+t.value.slice(t.selectionEnd);t.selectionStart=t.selectionEnd=s+2}});
-window.__lab={compile,execute,setLevel,LEVELS,guess:o=>document.querySelector(`.opt[data-o="${o}"]`).click(),save:()=>SAVE};
-window.confirm=window.confirm;
-setLevel(0);
-</script></body></html>
+<div id="modal" class="modal" style="display:none"><div class="mbox" id="mbox"></div></div>
+<script src="/play/app1.js"></script><script src="/play/app2.js"></script><script src="/play/app3.js"></script><script src="/play/more.js"></script></body></html>

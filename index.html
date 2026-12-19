@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>C Code Lab: learn C by playing</title>
-<meta name="description" content="Learn C from zero. Write real code, hunt bugs and predict outputs with Bolt the robot. If your code is wrong, nothing runs.">
-<meta property="og:title" content="C Code Lab: learn C by playing"><meta property="og:description" content="Write code, fix bugs and watch an isometric diagram run it step by step.">
+<title>Code Lab: learn C and Java by playing</title>
+<meta name="description" content="Learn C and Java from zero. Write real code, hunt bugs and predict outputs with Bolt the robot. If your code is wrong, nothing runs.">
+<meta property="og:title" content="Code Lab: learn C and Java by playing"><meta property="og:description" content="Write code, fix bugs and watch an isometric diagram run it step by step.">
 <style>
 :root{--bg:#f6f1e9;--card:#fffdf8;--line:#e3dccf;--ink:#1d1f24;--mut:#6a6559;--coral:#e8624a;--coral2:#fbe3dc;--dark:#23252b;--gold:#f2b134}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Inter",system-ui,sans-serif}
@@ -32,14 +32,14 @@ footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--mut);fon
 @keyframes bob{50%{transform:translateY(-8px)}}.bob{animation:bob 2.4s ease-in-out infinite}
 </style></head><body>
 <div class="wrap">
-<nav><a class="logo" href="/">C Code <span>Lab</span></a><span class="sp"></span><a class="l" href="#how">How it works</a><a class="l" href="#levels">Levels</a><a class="btn" style="padding:8px 16px;box-shadow:3px 3px 0 var(--ink)" href="/play">Play</a></nav>
+<nav><a class="logo" href="/">Code <span>Lab</span></a><span class="sp"></span><a class="l" href="#how">How it works</a><a class="l" href="#levels">Levels</a><a class="btn" style="padding:8px 16px;box-shadow:3px 3px 0 var(--ink)" href="/play">Play</a></nav>
 <div class="hero"><div>
- <h1>Learn C by <em>playing</em>, not reading.</h1>
+ <h1>Learn C and Java by <em>playing</em>, not reading.</h1>
  <p class="sub">Write real C code and watch a little isometric world run it, one step at a time. Get it wrong and nothing runs, exactly like a real compiler.</p>
- <div class="cta"><a class="btn" href="/play">Start level 1</a><a class="btn alt" href="#how">See how it works</a></div>
- <div class="pillrow"><span class="pill">No setup</span><span class="pill">Zero coding knowledge needed</span><span class="pill">8 levels</span><span class="pill">Free</span></div>
+ <div class="cta"><a class="btn" href="/play?lang=c">Play in C</a><a class="btn" href="/play?lang=java" style="background:#2b2e36">Play in Java</a><a class="btn alt" href="#how">How it works</a></div>
+ <div class="pillrow"><span class="pill">No setup</span><span class="pill">Zero coding knowledge needed</span><span class="pill">C and Java</span><span class="pill">32 levels each</span><span class="pill">Free</span></div>
 </div>
-<div class="art"><svg viewBox="0 0 420 330" width="100%" role="img" aria-label="Isometric book and jar with Bolt the robot">
+<div class="art"><svg viewBox="0 0 420 330" width="100%" role="img" aria-label="Isometric book and variable with Bolt the robot">
  <defs><pattern id="h" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#fbe3dc"/><rect width="4" height="9" fill="#e8624a"/></pattern></defs>
  <g stroke="#15161a" stroke-width="3" stroke-linejoin="round">
   <polygon points="70,170 190,230 190,244 70,184" fill="#b98a5a"/><polygon points="190,230 250,200 250,214 190,244" fill="#b98a5a"/><polygon points="70,170 130,140 250,200 190,230" fill="#dcb98a"/>
@@ -62,7 +62,7 @@ footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--mut);fon
   printf(<span class="s">"Age is %d\n"</span>, age);
   <span class="k">return</span> 0;
 }</pre>
- <div><b>Write it, check it, watch it.</b><div class="how" style="grid-template-columns:1fr 1fr;margin-top:12px"><div>The book rises when you <code>#include</code> it</div><div>A jar appears for each variable</div><div>Values change when you reassign them</div><div>Bolt shouts what <code>printf</code> prints</div></div>
+ <div><b>Write it, check it, watch it.</b><div class="how" style="grid-template-columns:1fr 1fr;margin-top:12px"><div>The book rises when you <code>#include</code> it</div><div>A new variable appears when you create it</div><div>Values change when you reassign them</div><div>Bolt shouts what <code>printf</code> prints</div></div>
  <div class="err"><b>Missing a semicolon?</b> The compiler stops, Bolt never starts and nothing moves. You read the message, fix the line and try again.</div></div></div>
 </div></section>
 
@@ -73,14 +73,21 @@ footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--mut);fon
   <div class="card"><div class="ic">&#128302;</div><h3>Predict</h3><p>Read the code, guess the output, then run it to check your guess. This trains you to think like a computer.</p></div>
  </div></div></section>
 
-<section id="levels"><div class="wrap"><h2>8 levels, from hello to a boss</h2><p class="lead">Every term comes with its meaning and an example, so you can picture it.</p>
+<section id="levels"><div class="wrap"><h2>32 levels in each language: basics, decisions and loops</h2><p class="lead">Every term comes with its meaning and an example, so you can picture it. The C levels are shown here; Java has the same ideas in Java style (classes, System.out.println, String).</p>
  <div class="levels">
-  <div class="lv"><small>1 Build</small><b>Say hello</b>#include and printf</div><div class="lv"><small>2 Predict</small><b>Coins</b>following a jar</div>
-  <div class="lv"><small>3 Build</small><b>Make a jar</b>int and %d</div><div class="lv"><small>4 Bug hunt</small><b>The missing ;</b>compiler errors</div>
-  <div class="lv"><small>5 Build</small><b>Change the jar</b>age = age + 1</div><div class="lv"><small>6 Predict</small><b>Double</b>order of lines</div>
-  <div class="lv"><small>7 Bug hunt</small><b>Names</b>exact jar names</div><div class="lv"><small>8 Boss</small><b>Two jars</b>sum, difference, product</div>
+  <div class="lv"><small>1 Build</small><b>Say hello</b>#include and printf</div><div class="lv"><small>2 Predict</small><b>Coins</b>following a variable</div>
+  <div class="lv"><small>3 Build</small><b>Make a variable</b>int and %d</div><div class="lv"><small>4 Bug hunt</small><b>The missing ;</b>compiler errors</div>
+  <div class="lv"><small>5 Build</small><b>Change the variable</b>age = age + 1</div><div class="lv"><small>6 Predict</small><b>Double</b>order of lines</div>
+  <div class="lv"><small>7 Bug hunt</small><b>Names</b>exact variable names</div><div class="lv"><small>8 Mini boss</small><b>Two variables</b>sum, difference, product</div>
+  <div class="lv"><small>9 Bug hunt</small><b>The missing book</b>#include and capital letters</div><div class="lv"><small>10 Boss</small><b>Rectangle</b>area and perimeter</div>
+  <div class="lv"><small>11 Build</small><b>Swap two</b>a third jar called temp</div><div class="lv"><small>12 Predict</small><b>Divide</b>decimals disappear</div>
+  <div class="lv"><small>13 Bug hunt</small><b>The hole / brackets</b>matching pairs</div><div class="lv"><small>14 Build</small><b>Total and average</b>reusing a result</div>
+  <div class="lv"><small>15 Predict</small><b>Remainder</b>what the % sign does</div><div class="lv"><small>16 Boss</small><b>Temperature</b>first from-scratch level</div>
+  <div class="lv"><small>17 Build</small><b>Seconds in a day</b>write it all yourself</div><div class="lv"><small>18 Build</small><b>Shopping bill</b>variables from variables</div>
+  <div class="lv"><small>19 Predict</small><b>Order of maths</b>2 + 3 * 4</div><div class="lv"><small>20 Final boss</small><b>Digit puzzle</b>no recipe, you plan it</div>
+  <div class="lv"><small>21 Build</small><b>ATM: cash or declined</b>if and else on real money</div><div class="lv"><small>22 Predict</small><b>Report card</b>the first YES wins</div><div class="lv"><small>23 Bug hunt</small><b>Door lock</b>= or ==, a famous security bug</div><div class="lv"><small>24 Build</small><b>Speeding fine</b>else if and the edges</div><div class="lv"><small>25 Build</small><b>Leap year?</b>&amp;&amp; and || with brackets</div><div class="lv"><small>26 Boss</small><b>Electricity bill</b>prices that work in steps</div><div class="lv"><small>27 Build</small><b>Rocket countdown</b>while, then text after the loop</div><div class="lv"><small>28 Predict</small><b>Bacteria</b>a loop that counts hours</div><div class="lv"><small>29 Bug hunt</small><b>Dead battery</b>the missing step</div><div class="lv"><small>30 Build</small><b>Price list</b>a for loop counter</div><div class="lv"><small>31 Build</small><b>Ticket check digits</b>% 10 and / 10 in a loop</div><div class="lv"><small>32 Final boss</small><b>Double your money</b>loop until a goal is reached</div>
  </div>
- <div style="margin-top:28px"><a class="btn" href="/play">Play now</a></div></div></section>
+ <div style="margin-top:28px;display:flex;gap:14px;flex-wrap:wrap"><a class="btn" href="/play?lang=c">Play in C</a><a class="btn" href="/play?lang=java" style="background:#2b2e36">Play in Java</a></div></div></section>
 
-<div class="wrap"><footer><span>C Code Lab. A small compiler for a tiny part of C, made for learning. It supports include, int jars, + - * / %, printf and return.</span><span>Progress is saved in your browser.</span></footer></div>
+<div class="wrap"><footer><span>Code Lab. Small learning compilers for a tiny part of C and Java: int and String variables, + - * / %, printf and System.out.println.</span><span>Progress is saved in your browser.</span></footer></div>
 </body></html>

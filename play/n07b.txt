@@ -1,0 +1,79 @@
+  else{const st=D.find(o=>o[0]===a.dx&&o[1]===a.dy);d=(st&&Math.random()<0.75)?st:D[(Math.random()*D.length)|0]}
+  a.dx=d[0];a.dy=d[1]}}
+function agPos(a,L){return[a.x+0.5+a.dx*a.p-a.dy*L,a.y+0.5+a.dy*a.p+a.dx*L]}
+function carDt(a,dt){if(!a.dx&&!a.dy)return dt;if(a.wt>1.6&&a.wt<2.6){a.wt+=dt;return dt}if(a.wt>=2.6)a.wt=0;
+ let f=1;const P0=agPos(a,0.21);
+ for(let k=0;k<cars.length;k++){const b=cars[k];if(b===a||b.dead||(!b.dx&&!b.dy))continue;const Q=agPos(b,0.21),dx=Q[0]-P0[0],dy=Q[1]-P0[1],al=dx*a.dx+dy*a.dy,lat=-dx*a.dy+dy*a.dx;
+  if(b.dx===a.dx&&b.dy===a.dy){if(al>0&&al<1.7&&Math.abs(lat)<0.3)f=Math.min(f,al<1.1?0:0.5)}
+  else if(!(b.dx===-a.dx&&b.dy===-a.dy)&&al>0&&al<1.0&&Math.abs(lat)<0.34)f=Math.min(f,al<0.75?0:0.4)}
+ a.wt=f===0?(a.wt||0)+dt:0;return dt*f}
+function lineDt(a,dt,list,L,gap){if(!a.dx&&!a.dy)return dt;let f=1;const P0=agPos(a,L);
+ for(let k=0;k<list.length;k++){const b=list[k];if(b===a||b.dead||b.dx!==a.dx||b.dy!==a.dy)continue;const Q=agPos(b,L),dx=Q[0]-P0[0],dy=Q[1]-P0[1],al=dx*a.dx+dy*a.dy,lat=-dx*a.dy+dy*a.dx;if(al>0&&al<gap&&Math.abs(lat)<0.22)f=Math.min(f,al<gap*0.6?0:0.5)}
+ return dt*f}
+function syncAgents(){let rc=0;for(let i=0;i<N*N;i++)rc+=road[i];
+ const wantC=Math.min(10,Math.floor(rc/5)),wantF=Math.min(10,Math.floor(blds.length*0.8)),wantB=Math.min(4,Math.floor(rc/10));
+ cars=cars.filter(a=>!a.dead&&roadAt(a.x,a.y));folks=folks.filter(a=>!a.dead&&roadAt(a.x,a.y));bikers=bikers.filter(a=>!a.dead&&roadAt(a.x,a.y));
+ while(cars.length<wantC){const a=newAgent('car');if(!a)break;cars.push(a)}while(cars.length>wantC)cars.pop();
+ while(folks.length<wantF){const a=newAgent('folk');if(!a)break;folks.push(a)}while(folks.length>wantF)folks.pop();
+ while(bikers.length<wantB){const a=newAgent('bike');if(!a)break;bikers.push(a)}while(bikers.length>wantB)bikers.pop()}
+// ---------- tools ----------
+const TOOLS=[
+ {id:'pan',label:'Explore',key:'1',hint:'Explore: drag to look around (or arrow keys / WASD). Rotate with the turn buttons or Q / E. Zoom with + / - or the mouse wheel. Click a building to open its chapter.'},
+ {id:'move',label:'Move',key:'m',hint:'Move: click a building or tree to pick it up, then click an empty spot to put it down (or drag it there). Esc puts it back. To remove, use Bulldoze.'},
+ {id:'road',label:'Road',key:'2',hint:'Road: click or drag to build. Roads cross water as bridges. Cars drive on them.'},
+ {id:'bridge',label:'Bridge',key:'b',hint:'Bridge: click or drag across water to build a wooden bridge. You can start on the shore tile next to the water, or connect to an existing road. Cars and people can cross it.'},
+ {id:'house',label:'House',key:'3',hint:'House: click an empty grass spot (it needs 2 x 2 tiles).'},
+ {id:'shop',label:'Shop',key:'4',hint:'Shop: click an empty grass spot (2 x 2 tiles). Put it beside a road.'},
+ {id:'apt',label:'Flats',key:'5',hint:'Flats: a taller block for more citizens (2 x 2 tiles).'},
+ {id:'tower',label:'Tower',key:'6',hint:'Tower: the tallest building, lots of citizens (2 x 2 tiles).'},
+ {id:'tree',label:'Tree',key:'7',hint:'Tree: click or drag to plant trees on grass.'},
+ {id:'fence',label:'Fence',key:'f',hint:'Fence: click or drag to build a wooden fence on grass. Posts join up with neighbours. Bulldoze removes it.'},
+ {id:'boat',label:'Boat',key:'o',hint:'Boat: click on water to add a fishing boat with a fisherman. Bulldoze removes it.'},
+ {id:'water',label:'Water',key:'8',hint:'Water: click or drag to dig a river or a lake on empty grass.'},
+ {id:'land',label:'Land',key:'9',hint:'Land: click or drag to fill water back in with grass.'},
+ {id:'bull',label:'Remove',key:'0',hint:'Remove: click or drag to remove a building, road, bridge, tree, fence or boat. Tip: press X or Delete while pointing at anything to remove it with any tool. Use Land to fill in water.'}];
+let tool='pan',hover=null,stroking=false,changed=false,lastTile=-1,snap=null,held=null,pickSnap=null,pickedPress=false;
+function applyAt(x,y){if(!inb(x,y))return;const i=I(x,y);let ch=false;
+ if(tool==='road'){if(terr[i]!==2&&!occ[i]&&!road[i]){road[i]=1;trees.delete(i);fences.delete(i);boats.delete(i);ch=true}}
+ else if(tool==='bridge'){if(bridgeOk(x,y)&&!road[i]){road[i]=1;boats.delete(i);trees.delete(i);fences.delete(i);ch=true}}
+ else if(tool==='boat'){if(terr[i]===1&&!road[i]&&!boats.has(i)){boats.add(i);ch=true}}
+ else if(tool==='fence'){if(free(x,y)&&!trees.has(i)){fences.add(i);ch=true}}
+ else if(tool==='house'||tool==='shop'||tool==='apt'||tool==='tower'){if(tryPlace(tool,x,y))ch=true}
+ else if(tool==='tree'){if(free(x,y)&&!trees.has(i)){trees.set(i,['g','g','w','w','p','y','o'][(Math.random()*7)|0]);ch=true}}
+ else if(tool==='water'){if(terr[i]===0&&!road[i]&&!occ[i]){terr[i]=1;trees.delete(i);fences.delete(i);ch=true}}
+ else if(tool==='land'){if(terr[i]===1){terr[i]=0;boats.delete(i);ch=true}}
+ else if(tool==='move'){
+  if(!held){if(occ[i]){const b=blds[occ[i]-1];held={t:b.t,v:b.v,ox:b.x,oy:b.y};pickSnap=snap;blds.splice(occ[i]-1,1);rebuildOcc();pickedPress=true;dirtyG=dirtyO=true;stats()}
+   else if(trees.has(i)){held={t:'tree',k:trees.get(i),ox:x,oy:y};pickSnap=snap;trees.delete(i);pickedPress=true;dirtyG=dirtyO=true;stats()}}
+  else if(canAt(x,y)){placeHeld(x,y);snap=pickSnap;ch=true}}
+ else if(tool==='bull'){if(occ[i]){blds.splice(occ[i]-1,1);rebuildOcc();ch=true}else if(road[i]){road[i]=0;ch=true}else if(trees.has(i)){trees.delete(i);ch=true}else if(fences.has(i)){fences.delete(i);ch=true}else if(boats.has(i)){boats.delete(i);ch=true}}
+ if(ch){changed=true;dirtyG=true;dirtyO=true;stats()}}
+function placeHeld(x,y){if(held.t==='tree'){trees.set(I(x,y),held.k);held=null;return}for(let j=0;j<2;j++)for(let k=0;k<2;k++)trees.delete(I(x+k,y+j));blds.push({t:held.t,x,y,v:held.v});held=null;rebuildOcc()}
+function cancelHeld(){if(!held)return;if(held.t==='tree'){trees.set(I(held.ox,held.oy),held.k);held=null;dirtyG=dirtyO=true;stats();return}blds.push({t:held.t,x:held.ox,y:held.oy,v:held.v});held=null;rebuildOcc();dirtyG=dirtyO=true;stats()}
+function bridgeOk(x,y){const i=I(x,y);if(road[i])return true;if(terr[i]===1)return true;if(terr[i]!==0||occ[i])return false;return[[1,0],[-1,0],[0,1],[0,-1]].some(d=>inb(x+d[0],y+d[1])&&(terr[I(x+d[0],y+d[1])]===1||road[I(x+d[0],y+d[1])]))}
+function canAt(x,y){if(!inb(x,y))return false;const i=I(x,y);
+ if(tool==='move'){if(!held)return !!occ[i]||trees.has(i);if(held.t==='tree')return free(x,y)&&!trees.has(i);for(let j=0;j<2;j++)for(let k=0;k<2;k++)if(!free(x+k,y+j))return false;return true}
+ if(tool==='road')return terr[i]!==2&&!occ[i];
+ if(tool==='bridge')return bridgeOk(x,y);
+ if(tool==='boat')return terr[i]===1&&!road[i]&&!boats.has(i);
+ if(tool==='fence')return free(x,y)&&!trees.has(i);
+ if(FP[tool]===2){for(let j=0;j<2;j++)for(let k=0;k<2;k++)if(!free(x+k,y+j))return false;return true}
+ if(tool==='tree')return free(x,y)&&!trees.has(i);
+ if(tool==='water')return terr[i]===0&&!road[i]&&!occ[i];
+ if(tool==='land')return terr[i]===1;
+ if(tool==='bull')return !!(occ[i]||road[i]||trees.has(i)||fences.has(i)||boats.has(i));
+ return false}
+// ---------- view ----------
+let ctx=null,raf=0,root=null,camX=0,camY=0,lastT=0,keys={},sparkles=[],panning=null,downAt=null,bankHover=false,lastFlag='';
+function bankAnchor(){const q=RT(BX+1.5,BY+1.05);return[Math.round(OX+(q[0]-q[1])*16-(3-2.1)*8),Math.round(OY+(q[0]+q[1])*8-(3+2.1)*4)]}
+const bankBox=()=>{const a=bankAnchor();return[a[0]-34,a[1]-46,a[0]+52,a[1]+34]};
+function clampCam(){const w=VW/ZM,h=VH/ZM,x0=OX-N*16-30,x1=OX+N*16+30,y0=OY-90,y1=OY+N*16+30;camX=(x1-x0<=w)?Math.round((x0+x1-w)/2):Math.max(x0,Math.min(x1-w,camX));camY=(y1-y0<=h)?Math.round((y0+y1-h)/2):Math.max(y0,Math.min(y1-h,camY))}
+const ZL=[0.5,1,2];
+function setZoom(nz,fx,fy){nz=Math.max(ZL[0],Math.min(ZL[ZL.length-1],nz));if(nz===ZM)return;const cx=fx==null?camX+VW/(2*ZM):fx,cy=fy==null?camY+VH/(2*ZM):fy,sx=(cx-camX)*ZM,sy=(cy-camY)*ZM;ZM=nz;camX=Math.round(cx-sx/ZM);camY=Math.round(cy-sy/ZM);clampCam();lastFlag=''}
+function stepZoom(d,fx,fy){const i=ZL.indexOf(ZM),j=Math.max(0,Math.min(ZL.length-1,i+d));setZoom(ZL[j],fx,fy)}
+function rotateView(d){const cx=camX+VW/(2*ZM),cy=camY+VH/(2*ZM),u=(cx-OX)/16,v=(cy-OY)/8,wq=RI((u+v)/2,(v-u)/2);ROT=(ROT+d+4)%4;const q=RT(wq[0],wq[1]);camX=Math.round(OX+(q[0]-q[1])*16-VW/(2*ZM));camY=Math.round(OY+(q[0]+q[1])*8-VH/(2*ZM));clampCam();dirtyG=dirtyO=true;lastFlag=''}
+function toWorld(e){const r=ctx.canvas.getBoundingClientRect();return[(e.clientX-r.left)*VW/r.width/ZM+camX,(e.clientY-r.top)*VH/r.height/ZM+camY]}
+function toTile(w){const u=(w[0]-OX)/16,v=(w[1]-OY)/8,q=RI((u+v)/2,(v-u)/2);return[Math.floor(q[0]),Math.floor(q[1])]}
+function draw(t,dt){
+ const c=ctx;c.setTransform(K,0,0,K,0,0);c.fillStyle='#a9dcf3';c.fillRect(0,0,VW,VH);c.setTransform(ZM*K,0,0,ZM*K,-camX*ZM*K,-camY*ZM*K);const vw=VW/ZM,vh=VH/ZM;
+ c.drawImage(groundCv,0,0,GW,GH);

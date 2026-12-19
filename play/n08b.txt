@@ -1,0 +1,9 @@
+ZL.unshift(0.32);
+const OLDN=32;
+function seaOut(m){for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(x<m&&y<m)continue;const i=I(x,y);terr[i]=1;road[i]=0;trees.delete(i);fences.delete(i)}}
+{const g0=genStart;genStart=function(){g0();seaOut(OLDN);rebuildOcc()}}
+function load(s){try{const o=JSON.parse(s);if(!o||o.v!==1)return false;const L=o.t.length,M=Math.round(Math.sqrt(L));if(M*M!==L||M>N)return false;
+ const mk=a=>{const r=new Uint8Array(N*N);for(let y=0;y<M;y++)for(let x=0;x<M;x++)r[y*N+x]=+a[y*M+x];return r},rk=k=>k%M+Math.floor(k/M)*N;
+ terr=mk(o.t);road=mk(o.r);trees=new Map(o.tr.map(e=>[rk(e[0]),e[1]]));blds=o.b;fences=new Set((o.f||[]).map(rk));boats=new Set((o.bo||[]).map(rk));
+ if(M<N)seaOut(M);rebuildOcc();return true}catch(e){return false}}
+{const t=TOOLS.find(q=>q.id==='land');if(t)t.hint='Land: click or drag on the water to turn it into grass. Use it on the sea around the island to make your plot bigger.'}

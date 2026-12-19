@@ -1,0 +1,68 @@
+// 3D clay-style characters + trees, rendered to sprites at runtime (three.js)
+export async function initS3D(THREE,K){K=K||3;
+const SK=[0xf6d3b0,0xe8b48a,0xc98d62,0x9a6a45,0x6e4528],HR=[0x3a2a1a,0x1f1a16,0xd9b04a,0x9a4a22,0xdadada,0xd9531f],
+ TOPS=[0xe8624a,0x2e8fd8,0x8a4ab0,0x2e9e6e,0xf2b134,0xe0709a,0x3a3f4a,0xf4efe2],BOT=[0x2e5fa8,0xc4382a,0x2e9e6e,0x7a4ab0,0x3a3f4a,0xd9a02a,0x6b7c8c],SHOE=[0xf4f4f4,0xe8624a,0x2e6a9e,0xf2b134,0x3a3f4a];
+const R=(n,k)=>{const x=Math.sin(n*127.1+k*311.7)*43758.5453;return x-Math.floor(x)};
+const M=(c,r=.55)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:0});
+const sph=(r,m,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,24,18),m);o.scale.set(sx,sy,sz);return o};
+const cap=(r,l,m)=>new THREE.Mesh(new THREE.CapsuleGeometry(r,l,6,16),m);
+function spec(v){if(v>=100){const w=spec(v-100);w.top=0xf2b134;w.hat=3;w.hatc=0xf2b134;w.hair=0;w.girl=false;w.topStyle=0;return w}const s=v*7.31;const p=k=>R(s,k);
+ return{sk:SK[(p(1)*5)|0],hr:HR[(p(2)*6)|0],top:TOPS[(p(3)*8)|0],bot:BOT[(p(4)*7)|0],shoe:SHOE[(p(5)*5)|0],hair:(p(6)*5)|0,topStyle:(p(7)*4)|0,shorts:p(8)<.3,prop:(p(9)*6)|0,kid:p(10)<.12,hat:(p(11)*7)|0,hatc:TOPS[(p(12)*8)|0],girl:p(13)<.5,glasses:p(14)<.2}}
+function build(sp,ph){const g=new THREE.Group(),S=sp.kid?.78:1;
+ const skin=M(sp.sk,.5),hair=M(sp.hr,.7),top=M(sp.top,.6),bot=M(sp.bot,.65),shoe=M(sp.shoe,.5);
+ const bob=Math.abs(Math.cos(ph))*.025,sw=Math.sin(ph);
+ const body=new THREE.Group();body.position.y=.98+bob;g.add(body);
+ // torso
+ const long=sp.topStyle===1||sp.topStyle===3;
+ const torso=cap(.19,.3,top);torso.scale.set(1.12,1,.74);torso.position.y=.3;body.add(torso);
+ if(sp.girl&&sp.topStyle===2){const sk=new THREE.Mesh(new THREE.CylinderGeometry(.2,.36,.34,28),top);sk.position.y=.05;body.add(sk)}
+ else{const hip=sph(.21,bot,1.05,.6,.8);hip.position.y=.08;body.add(hip)}
+ if(sp.topStyle===1){const bt=new THREE.Mesh(new THREE.CylinderGeometry(.215,.215,.045,24),M(0x3a2a1a));bt.scale.z=.76;bt.position.y=.14;body.add(bt);const f=new THREE.Mesh(new THREE.BoxGeometry(.012,.3,.02),M(0x00000020));}
+ const collar=new THREE.Mesh(new THREE.TorusGeometry(.085,.03,10,20),M(0xffffff,.7));collar.rotation.x=Math.PI/2;collar.position.y=.56;body.add(collar);
+ // neck + head
+ const neck=new THREE.Mesh(new THREE.CylinderGeometry(.055,.06,.1,12),skin);neck.position.y=.6;body.add(neck);
+ const head=new THREE.Group();head.position.y=.82;head.scale.setScalar(1.14);body.add(head);
+ const hd=sph(.215,skin,1,1.06,1);head.add(hd);
+ for(const s of[-1,1]){const e=sph(.045,skin);e.position.set(s*.215,-.01,0);head.add(e);const ey=sph(.032,M(0x20140c,.3),1,1.2,.6);ey.position.set(s*.078,.03,.208);head.add(ey)}
+ const nose=sph(.034,skin);nose.position.set(0,-.03,.215);head.add(nose);
+ const mouth=new THREE.Mesh(new THREE.TorusGeometry(.036,.008,6,14,Math.PI),M(0xb5584a));mouth.rotation.z=Math.PI;mouth.position.set(0,-.07,.205);head.add(mouth);
+ for(const s of[-1,1]){const ch=sph(.04,M(0xeb8f8f,.8),1,.7,.3);ch.position.set(s*.12,-.06,.19);head.add(ch)}
+ if(sp.glasses){const gm=M(0x15171d,.2);for(const s of[-1,1]){const l=new THREE.Mesh(new THREE.BoxGeometry(.1,.07,.02),gm);l.position.set(s*.075,.02,.215);head.add(l)}}
+ // hair
+ const h=sp.hair;
+ if(h!==4){const cp=new THREE.Mesh(new THREE.SphereGeometry(.232,24,16,0,Math.PI*2,0,Math.PI*.56),hair);cp.scale.set(1.02,1.08,1.05);cp.position.y=.01;cp.rotation.x=-.25;head.add(cp)}
+ if(h===1||sp.girl&&h===0){const lh=cap(.17,.2,hair);lh.scale.set(1.15,1,.6);lh.position.set(0,-.12,-.1);head.add(lh)}
+ if(h===2){const bn=sph(.09,hair);bn.position.set(0,.24,-.04);head.add(bn)}
+ if(h===3){const q=sph(.07,hair,1,1,1);q.position.set(0,.22,.16);head.add(q)}
+ // hats
+ if(sp.hat===0){const hm=M(sp.hatc,.6);const d=new THREE.Mesh(new THREE.SphereGeometry(.24,24,14,0,Math.PI*2,0,Math.PI*.5),hm);d.position.y=.03;head.add(d);const b=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.02,20),hm);b.scale.z=1.1;b.position.set(0,.06,.26);b.rotation.x=.15;head.add(b)}
+ else if(sp.hat===1){const hm=M(sp.hatc,.7);const d=new THREE.Mesh(new THREE.SphereGeometry(.2,22,14,0,Math.PI*2,0,Math.PI*.5),hm);d.position.y=.1;head.add(d);const b=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.02,28),hm);b.position.y=.1;head.add(b)}
+ else if(sp.hat===2){const hm=M(sp.hatc,.8);const d=new THREE.Mesh(new THREE.SphereGeometry(.235,22,14,0,Math.PI*2,0,Math.PI*.52),hm);d.scale.y=1.1;d.position.y=.02;head.add(d)}
+ if(sp.hat===3){const hm=M(0xf2b134,.45);const d=new THREE.Mesh(new THREE.SphereGeometry(.245,24,14,0,Math.PI*2,0,Math.PI*.5),hm);d.position.y=.03;head.add(d);const b=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.025,24),M(0xd9921e,.5));b.position.y=.04;head.add(b)}
+ // legs
+ for(const s of[-1,1]){const a=sw*s*.55,l=new THREE.Group();l.position.set(s*.1,.0,0);l.rotation.x=a;body.add(l);
+  const up=cap(.085,.28,sp.shorts||(sp.girl&&sp.topStyle===2)?skin:bot);up.position.y=-.2;l.add(up);
+  const lo=new THREE.Group();lo.position.y=-.38;lo.rotation.x=Math.max(0,-a)*.9;l.add(lo);
+  const sh=cap(.075,.24,sp.shorts||(sp.girl&&sp.topStyle===2)?skin:bot);sh.position.y=-.17;lo.add(sh);
+  const ft=sph(.1,shoe,.9,.55,1.5);ft.position.set(0,-.34,.045);lo.add(ft)}
+ // arms
+ for(const s of[-1,1]){const a=-sw*s*.5,l=new THREE.Group();l.position.set(s*.25,.45,0);l.rotation.x=a;l.rotation.z=s*.1;body.add(l);
+  const sl=sp.topStyle===0||sp.topStyle===2;
+  const up=cap(.062,.2,sl?top:top);up.position.y=-.14;l.add(up);
+  const lo=new THREE.Group();lo.position.y=-.27;lo.rotation.x=-.25-Math.max(0,a*s)*.3;l.add(lo);
+  const fa=cap(.054,.17,sl?skin:top);fa.position.y=-.12;lo.add(fa);const hn=sph(.06,skin);hn.position.y=-.26;lo.add(hn);
+  if(sp.prop===1&&s===1){const b=new THREE.Mesh(new THREE.BoxGeometry(.24,.17,.1),M(0x2aa6a0,.5));b.position.set(0,-.34,0);lo.add(b);const hdl=new THREE.Mesh(new THREE.TorusGeometry(.05,.01,6,12,Math.PI),M(0x14605c));hdl.position.set(0,-.27,0);lo.add(hdl)}
+  if(sp.prop===2&&s===-1){const b=new THREE.Mesh(new THREE.BoxGeometry(.18,.26,.07),M(0xe0709a,.6));b.position.set(0,-.4,0);lo.add(b)}}
+ if(sp.prop===3){const b=cap(.13,.14,M(0x8a5a3a,.7));b.scale.set(1.1,1,.7);b.position.set(0,.3,-.2);body.add(b)}
+ g.scale.setScalar(S);return g}
+// renderer
+const SZ=160,rd=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});rd.setSize(SZ,SZ*1.35);rd.setPixelRatio(1);rd.outputColorSpace=THREE.SRGBColorSpace;
+const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0x9aa8c4,1.6));
+const dl=new THREE.DirectionalLight(0xfff2dd,1.7);dl.position.set(-2,4,3);sc.add(dl);const rl=new THREE.DirectionalLight(0xaecbff,.7);rl.position.set(3,2,-2);sc.add(rl);
+const cam=new THREE.OrthographicCamera(-1,1,1.35,-1.35*0+ -0.0,.1,50);const A=1.05;cam.left=-A;cam.right=A;cam.top=1.85*SZ*1.35/ (SZ*1.35)*1.0;cam.top=1.0+0.9;cam.bottom=-0.15-0.0;
+cam.left=-0.74;cam.right=0.74;cam.top=1.14;cam.bottom=-0.86;cam.updateProjectionMatrix();
+const el=Math.atan(1/Math.sqrt(2)),dist=10;cam.position.set(Math.cos(Math.PI/4)*Math.cos(el)*dist,Math.sin(el)*dist,Math.sin(Math.PI/4)*Math.cos(el)*dist);cam.lookAt(0,.9,0);
+
+const rdT=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});rdT.setSize(60*K,76*K);rdT.setPixelRatio(1);rdT.outputColorSpace=THREE.SRGBColorSpace;
+const camT=new THREE.OrthographicCamera(-2.75,2.75,3.485,-3.485,.1,60);camT.position.copy(cam.position).multiplyScalar(2).setY(cam.position.y*2+3.37-.9*2);camT.lookAt(0,3.37,0);
+{const d=cam.position.clone().sub(new THREE.Vector3(0,.9,0)).normalize().multiplyScalar(20);camT.position.set(d.x,3.37+d.y,d.z);camT.lookAt(0,3.37,0)}
