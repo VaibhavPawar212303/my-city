@@ -37,7 +37,7 @@ const tw=t=>{_mc.font='700 7px Inter,system-ui,sans-serif';return _mc.measureTex
 // ---------- palette ----------
 const GRN=['#51a036','#5aa83c','#63b243'],GRS=['#79c657','#478f32','#6fbf4e','#8bd466'];
 const WA=['#2f8fd8','#2c87cd'],WA2='#2a80c6',SPK='#eaf7ff',FOAM='#9bd6f7';
-const PLA=['#e0d2ab','#d5c698'],ROAD='#8d8f98',ROAD2='#7f818a',CURB='#b9bbc4',PLK='#b58b52',PLK2='#8d6a3a';
+const PLA=['#e0d2ab','#d5c698'],SD=['#e6d2a8','#d9c598','#e8d6b8'],ROAD='#8d8f98',ROAD2='#7f818a',CURB='#b9bbc4',PLK='#b58b52',PLK2='#8d6a3a';
 // ---------- sprites ----------
 function building(o){
  const rise=o.roof==='gable'?9:o.roof==='tower'?16:7,ax=Math.ceil(o.d*16)+8,ay=o.h+rise+10;

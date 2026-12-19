@@ -30,6 +30,7 @@ function bake(){
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const t=terr[I(x,y)],r=road[I(x,y)],pts=[P(x,y),P(x+1,y),P(x+1,y+1),P(x,y+1)];seed=x*131+y*7+3;
   let col,n=12,sp=GRS;
   if(t===1){col=WA[hash(x,y)<0.5?0:1];n=7;sp=[WA2];waterList.push([x,y])}
+  else if(t===3){col=SD[(x+y)%3];n=4;sp=['#d4b880']}
   else if(t===2){col=PLA[(x+y)%2];n=5;sp=['#c3b284'];if(inDirt(x,y)){col=(x+y)%2?'#c2a370':'#b8996a';n=10;sp=['#9c8052','#d6bb88','#a88b5c']}}
   else{const nz=vnoise(x*0.33,y*0.33);col=nz<0.38?GRN[0]:nz<0.64?GRN[1]:GRN[2]}
   if(r){col=t===1?PLK:ROAD;n=t===1?0:9;sp=[ROAD2]}

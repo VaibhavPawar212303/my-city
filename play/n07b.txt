@@ -30,8 +30,9 @@ const TOOLS=[
  {id:'fence',label:'Fence',key:'f',hint:'Fence: click or drag to build a wooden fence on grass. Posts join up with neighbours. Bulldoze removes it.'},
  {id:'boat',label:'Boat',key:'o',hint:'Boat: click on water to add a fishing boat with a fisherman. Bulldoze removes it.'},
  {id:'water',label:'Water',key:'8',hint:'Water: click or drag to dig a river or a lake on empty grass.'},
- {id:'land',label:'Land',key:'9',hint:'Land: click or drag to fill water back in with grass.'},
- {id:'bull',label:'Remove',key:'0',hint:'Remove: click or drag to remove a building, road, bridge, tree, fence or boat. Tip: press X or Delete while pointing at anything to remove it with any tool. Use Land to fill in water.'}];
+ {id:'land',label:'Land',key:'9',hint:'Land: click or drag to fill water or sand back in with grass.'},
+ {id:'beach',label:'Sand',key:'s',hint:'Sand: click empty grass next to water to place a patch of beach.'},
+ {id:'bull',label:'Remove',key:'0',hint:'Remove: click or drag to remove a building, road, bridge, tree, fence, boat or sand. Tip: press X or Delete while pointing at anything to remove it with any tool. Use Land to fill in water.'}];
 let tool='pan',hover=null,stroking=false,changed=false,lastTile=-1,snap=null,held=null,pickSnap=null,pickedPress=false;
 function applyAt(x,y){if(!inb(x,y))return;const i=I(x,y);let ch=false;
  if(tool==='road'){if(terr[i]!==2&&!occ[i]&&!road[i]){road[i]=1;trees.delete(i);fences.delete(i);boats.delete(i);ch=true}}
@@ -41,7 +42,8 @@ function applyAt(x,y){if(!inb(x,y))return;const i=I(x,y);let ch=false;
  else if(tool==='house'||tool==='shop'||tool==='apt'||tool==='tower'){if(tryPlace(tool,x,y))ch=true}
  else if(tool==='tree'){if(free(x,y)&&!trees.has(i)){trees.set(i,['g','g','w','w','p','y','o'][(Math.random()*7)|0]);ch=true}}
  else if(tool==='water'){if(terr[i]===0&&!road[i]&&!occ[i]){terr[i]=1;trees.delete(i);fences.delete(i);ch=true}}
- else if(tool==='land'){if(terr[i]===1){terr[i]=0;boats.delete(i);ch=true}}
+ else if(tool==='land'){if(terr[i]===1||terr[i]===3){terr[i]=0;boats.delete(i);ch=true}}
+ else if(tool==='beach'){if(free(x,y)&&hasWaterNb(x,y)){terr[i]=3;trees.delete(i);ch=true}}
  else if(tool==='move'){
   if(!held){if(occ[i]){const b=blds[occ[i]-1];held={t:b.t,v:b.v,ox:b.x,oy:b.y};pickSnap=snap;blds.splice(occ[i]-1,1);rebuildOcc();pickedPress=true;dirtyG=dirtyO=true;stats()}
    else if(trees.has(i)){held={t:'tree',k:trees.get(i),ox:x,oy:y};pickSnap=snap;trees.delete(i);pickedPress=true;dirtyG=dirtyO=true;stats()}}
@@ -51,6 +53,7 @@ function applyAt(x,y){if(!inb(x,y))return;const i=I(x,y);let ch=false;
 function placeHeld(x,y){if(held.t==='tree'){trees.set(I(x,y),held.k);held=null;return}for(let j=0;j<2;j++)for(let k=0;k<2;k++)trees.delete(I(x+k,y+j));blds.push({t:held.t,x,y,v:held.v});held=null;rebuildOcc()}
 function cancelHeld(){if(!held)return;if(held.t==='tree'){trees.set(I(held.ox,held.oy),held.k);held=null;dirtyG=dirtyO=true;stats();return}blds.push({t:held.t,x:held.ox,y:held.oy,v:held.v});held=null;rebuildOcc();dirtyG=dirtyO=true;stats()}
 function bridgeOk(x,y){const i=I(x,y);if(road[i])return true;if(terr[i]===1)return true;if(terr[i]!==0||occ[i])return false;return[[1,0],[-1,0],[0,1],[0,-1]].some(d=>inb(x+d[0],y+d[1])&&(terr[I(x+d[0],y+d[1])]===1||road[I(x+d[0],y+d[1])]))}
+function hasWaterNb(x,y){return[[1,0],[-1,0],[0,1],[0,-1]].some(d=>inb(x+d[0],y+d[1])&&terr[I(x+d[0],y+d[1])]===1)}
 function canAt(x,y){if(!inb(x,y))return false;const i=I(x,y);
  if(tool==='move'){if(!held)return !!occ[i]||trees.has(i);if(held.t==='tree')return free(x,y)&&!trees.has(i);for(let j=0;j<2;j++)for(let k=0;k<2;k++)if(!free(x+k,y+j))return false;return true}
  if(tool==='road')return terr[i]!==2&&!occ[i];
@@ -60,8 +63,9 @@ function canAt(x,y){if(!inb(x,y))return false;const i=I(x,y);
  if(FP[tool]===2){for(let j=0;j<2;j++)for(let k=0;k<2;k++)if(!free(x+k,y+j))return false;return true}
  if(tool==='tree')return free(x,y)&&!trees.has(i);
  if(tool==='water')return terr[i]===0&&!road[i]&&!occ[i];
- if(tool==='land')return terr[i]===1;
- if(tool==='bull')return !!(occ[i]||road[i]||trees.has(i)||fences.has(i)||boats.has(i));
+ if(tool==='land')return terr[i]===1||terr[i]===3;
+ if(tool==='beach')return free(x,y)&&hasWaterNb(x,y);
+ if(tool==='bull')return !!(occ[i]||road[i]||trees.has(i)||fences.has(i)||boats.has(i)||terr[i]===3);
  return false}
 // ---------- view ----------
 let ctx=null,raf=0,root=null,camX=0,camY=0,lastT=0,keys={},sparkles=[],panning=null,downAt=null,bankHover=false,lastFlag='';
