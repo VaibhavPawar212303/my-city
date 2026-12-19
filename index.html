@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C Code Lab: learn C by playing</title>
+<meta name="description" content="Learn C from zero. Write real code, hunt bugs and predict outputs with Bolt the robot. If your code is wrong, nothing runs.">
+<meta property="og:title" content="C Code Lab: learn C by playing"><meta property="og:description" content="Write code, fix bugs and watch an isometric diagram run it step by step.">
+<style>
+:root{--bg:#f6f1e9;--card:#fffdf8;--line:#e3dccf;--ink:#1d1f24;--mut:#6a6559;--coral:#e8624a;--coral2:#fbe3dc;--dark:#23252b;--gold:#f2b134}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Inter",system-ui,sans-serif}
+a{color:inherit}.wrap{max-width:1080px;margin:auto;padding:0 20px}
+nav{display:flex;align-items:center;gap:18px;padding:16px 0}.logo{font:700 22px Georgia,serif;text-decoration:none}.logo span{background:var(--coral2);color:var(--coral);padding:0 7px;border-radius:7px}
+nav .sp{flex:1}nav a.l{text-decoration:none;color:var(--mut);font-size:15px}
+.btn{display:inline-block;background:var(--coral);color:#fff;text-decoration:none;font-weight:700;padding:13px 22px;border-radius:12px;border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);transition:transform .1s,box-shadow .1s}.btn:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+.btn.alt{background:#fff;color:var(--ink)}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:30px;align-items:center;padding:36px 0 56px}
+@media(max-width:820px){.hero{grid-template-columns:1fr}}
+h1{font:700 52px/1.05 Georgia,serif;margin:0 0 16px}h1 em{color:var(--coral);font-style:normal}
+.sub{color:var(--mut);font-size:19px;max-width:520px}.cta{display:flex;gap:14px;margin-top:24px;flex-wrap:wrap}
+.pillrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}.pill{background:#fff;border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:14px}
+.art{background:#fbf7ef;border:1px solid var(--line);border-radius:20px;padding:10px}
+section{padding:44px 0;border-top:1px solid var(--line)}h2{font:700 34px Georgia,serif;margin:0 0 8px}.lead{color:var(--mut);margin:0 0 26px;max-width:640px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}@media(max-width:820px){.cards{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}.card .ic{font-size:30px}.card h3{margin:8px 0 4px;font:700 22px Georgia,serif}.card p{margin:0;color:var(--mut);font-size:15.5px}
+.how{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;counter-reset:s}@media(max-width:820px){.how{grid-template-columns:1fr 1fr}}
+.how div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;font-size:15px}.how div:before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--coral);color:#fff;font-weight:700;margin-bottom:8px}
+.levels{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}@media(max-width:820px){.levels{grid-template-columns:1fr 1fr}}
+.lv{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:15px}.lv b{display:block;font-family:Georgia,serif;font-size:17px}.lv small{color:var(--mut)}
+pre{background:var(--dark);color:#f1ece2;border-radius:14px;padding:16px;font:14px/1.6 ui-monospace,Menlo,monospace;overflow:auto;margin:0}.k{color:#f2b134}.s{color:#7be0b5}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:center}@media(max-width:820px){.two{grid-template-columns:1fr}}
+.err{background:#fde7e4;border:1px solid var(--coral);border-radius:12px;padding:12px 14px;font-size:15px;margin-top:12px}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--mut);font-size:14px;display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between}
+@keyframes bob{50%{transform:translateY(-8px)}}.bob{animation:bob 2.4s ease-in-out infinite}
+</style></head><body>
+<div class="wrap">
+<nav><a class="logo" href="/">C Code <span>Lab</span></a><span class="sp"></span><a class="l" href="#how">How it works</a><a class="l" href="#levels">Levels</a><a class="btn" style="padding:8px 16px;box-shadow:3px 3px 0 var(--ink)" href="/play">Play</a></nav>
+<div class="hero"><div>
+ <h1>Learn C by <em>playing</em>, not reading.</h1>
+ <p class="sub">Write real C code and watch a little isometric world run it, one step at a time. Get it wrong and nothing runs, exactly like a real compiler.</p>
+ <div class="cta"><a class="btn" href="/play">Start level 1</a><a class="btn alt" href="#how">See how it works</a></div>
+ <div class="pillrow"><span class="pill">No setup</span><span class="pill">Zero coding knowledge needed</span><span class="pill">8 levels</span><span class="pill">Free</span></div>
+</div>
+<div class="art"><svg viewBox="0 0 420 330" width="100%" role="img" aria-label="Isometric book and jar with Bolt the robot">
+ <defs><pattern id="h" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#fbe3dc"/><rect width="4" height="9" fill="#e8624a"/></pattern></defs>
+ <g stroke="#15161a" stroke-width="3" stroke-linejoin="round">
+  <polygon points="70,170 190,230 190,244 70,184" fill="#b98a5a"/><polygon points="190,230 250,200 250,214 190,244" fill="#b98a5a"/><polygon points="70,170 130,140 250,200 190,230" fill="#dcb98a"/>
+  <g class="bob"><polygon points="110,160 150,180 150,100 110,80" fill="#e8624a"/><polygon points="150,180 185,162 185,82 150,100" fill="url(#h)"/><polygon points="110,80 150,100 185,82 145,62" fill="#fbe3dc"/></g>
+  <polygon points="190,250 230,270 230,310 190,290" fill="#23252b"/><polygon points="230,270 270,250 270,290 230,310" fill="url(#h)"/><polygon points="190,250 230,230 270,250 230,270" fill="#fffdf8"/>
+ </g>
+ <rect x="120" y="106" width="30" height="20" fill="none"/>
+ <text transform="translate(196,283) skewY(26.5)" font-family="monospace" font-weight="700" font-size="14" fill="#fff">age</text>
+ <g><rect x="206" y="196" width="48" height="30" rx="9" fill="#fff" stroke="#23252b" stroke-width="2.5"/><text x="230" y="217" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="16">25</text></g>
+ <g transform="translate(300,200)"><line x1="43" y1="6" x2="43" y2="16" stroke="#23252b" stroke-width="3"/><circle cx="43" cy="6" r="5" fill="#e8624a"/><rect x="13" y="16" width="60" height="54" rx="16" fill="#23252b" stroke="#15161a" stroke-width="3"/><rect x="20" y="24" width="46" height="40" rx="10" fill="#15161a"/><path d="M26 40q6-12 12 0M48 40q6-12 12 0" stroke="#7be0b5" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M30 52q13 16 26 0z" fill="#7be0b5"/><rect x="22" y="72" width="42" height="18" rx="6" fill="#e8624a" stroke="#15161a" stroke-width="3"/></g>
+ <g><rect x="238" y="116" width="150" height="40" rx="12" fill="#fff" stroke="#15161a" stroke-width="2.5"/><text x="313" y="141" text-anchor="middle" font-family="Inter,sans-serif" font-weight="600" font-size="15">Age is 25</text></g>
+</svg></div></div>
+</div>
+
+<section id="how"><div class="wrap">
+ <h2>Your code drives the world</h2><p class="lead">Nothing is pre-recorded. A small compiler reads what you type, and only correct code makes the diagram move.</p>
+ <div class="two"><pre><span class="k">#include</span> &lt;stdio.h&gt;
+<span class="k">int</span> main(<span class="k">void</span>) {
+  <span class="k">int</span> age = 25;
+  printf(<span class="s">"Age is %d\n"</span>, age);
+  <span class="k">return</span> 0;
+}</pre>
+ <div><b>Write it, check it, watch it.</b><div class="how" style="grid-template-columns:1fr 1fr;margin-top:12px"><div>The book rises when you <code>#include</code> it</div><div>A jar appears for each variable</div><div>Values change when you reassign them</div><div>Bolt shouts what <code>printf</code> prints</div></div>
+ <div class="err"><b>Missing a semicolon?</b> The compiler stops, Bolt never starts and nothing moves. You read the message, fix the line and try again.</div></div></div>
+</div></section>
+
+<section><div class="wrap"><h2>Three ways to play</h2><p class="lead">Every level teaches one idea and ends with a one-line "you learned" note, so it sticks.</p>
+ <div class="cards">
+  <div class="card"><div class="ic">&#128296;</div><h3>Build</h3><p>Start from a goal and write the program yourself. Earn up to 3 stars for fewer tries and no hints.</p></div>
+  <div class="card"><div class="ic">&#128030;</div><h3>Bug hunt</h3><p>The code is broken on purpose. Read the compiler message, find the mistake and fix it.</p></div>
+  <div class="card"><div class="ic">&#128302;</div><h3>Predict</h3><p>Read the code, guess the output, then run it to check your guess. This trains you to think like a computer.</p></div>
+ </div></div></section>
+
+<section id="levels"><div class="wrap"><h2>8 levels, from hello to a boss</h2><p class="lead">Every term comes with its meaning and an example, so you can picture it.</p>
+ <div class="levels">
+  <div class="lv"><small>1 Build</small><b>Say hello</b>#include and printf</div><div class="lv"><small>2 Predict</small><b>Coins</b>following a jar</div>
+  <div class="lv"><small>3 Build</small><b>Make a jar</b>int and %d</div><div class="lv"><small>4 Bug hunt</small><b>The missing ;</b>compiler errors</div>
+  <div class="lv"><small>5 Build</small><b>Change the jar</b>age = age + 1</div><div class="lv"><small>6 Predict</small><b>Double</b>order of lines</div>
+  <div class="lv"><small>7 Bug hunt</small><b>Names</b>exact jar names</div><div class="lv"><small>8 Boss</small><b>Two jars</b>sum, difference, product</div>
+ </div>
+ <div style="margin-top:28px"><a class="btn" href="/play">Play now</a></div></div></section>
+
+<div class="wrap"><footer><span>C Code Lab. A small compiler for a tiny part of C, made for learning. It supports include, int jars, + - * / %, printf and return.</span><span>Progress is saved in your browser.</span></footer></div>
+</body></html>
