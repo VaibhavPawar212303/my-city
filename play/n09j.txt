@@ -14,7 +14,15 @@ function close(){closePanel();hoverLM=null;cancelHeld();root.classList.remove('o
 root.addEventListener('click',e=>{if(e.target===root)close()});
 $('cityX').onclick=close;
 const btn=document.createElement('button');btn.id='cityBtn';btn.textContent='City';btn.title='Open the City of Code';btn.style.cssText='padding:4px 12px;font-weight:700';btn.onclick=open;
-const stx=document.querySelector('header .stats');if(stx)stx.insertBefore(btn,stx.firstChild);
+const stx=document.querySelector('header .stats');
+if(stx){
+  const langs=document.getElementById('langs');
+  if(langs && langs.parentNode===stx){
+    stx.insertBefore(btn, langs.nextSibling);
+  }else{
+    stx.appendChild(btn);
+  }
+}
 window.__city={open,close,openBank,setTool,get agents(){return{cars,folks,bikers}},get held(){return held},get tool(){return tool},get counts(){let r=0;for(let i=0;i<N*N;i++)r+=road[i];return{roads:r,blds:blds.length,trees:trees.size,cars:cars.length,folks:folks.length,bikers:bikers.length}},tileCenter:(x,y)=>{const a=P(x+0.5,y+0.5),r=ctx.canvas.getBoundingClientRect();return[r.left+(a[0]-camX)*ZM*r.width/VW,r.top+(a[1]-camY)*ZM*r.height/VH]},rotateView,stepZoom,get rot(){return ROT},get zoom(){return ZM},cam:()=>[camX,camY]};
 // ---- day / night ----
 let nMode='day',nCur=0,nAct=false,EL=null,ELx=null,elR=[],OKS=null,nBtn=null,flR=[];const NV=new Map(),NCYC=150,FLM=[[-42.1,-17.9],[43.2,-16.5],[-33.5,18],[33.5,18.6]];
