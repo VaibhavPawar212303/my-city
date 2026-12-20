@@ -3,7 +3,7 @@
 SITES.forEach((n,i)=>LM.push({id:'s'+(i+4),no:i+4,name:n,full:SITEFULL[i],desc:'Under construction',col:'#8a8473',site:true,s:SITE,cx:21.5+(i%3)*4,cy:i<3?18.5:22.5,w:2.4,d:2.4,ph:-30,dk:1.8}));
 LM.push({id:'s10',no:10,name:'STADIUM',full:'Stadium',desc:'Under construction',msg:'The stadium is going up. Excavators, dump trucks, a roller and a crane are busy on site. A big chapter will open here when the stadium is finished.',col:'#d9921e',site:true,s:STAD,cx:6.0,cy:2.9,w:4.6,d:4.6,ph:34,dk:0,zones:[[6.0,2.9,78,62,30],[12.2,3.8,66,50,30]]});
 const lmC=L=>{const q=RT(L.cx,L.cy);return[OX+(q[0]-q[1])*16,OY+(q[0]+q[1])*8]};
-const lmA=L=>{const g=lmC(L);return[Math.round(g[0]-(L.w-L.d)*8),Math.round(g[1]-(L.w+L.d)*4)]};
+const lmA=L=>{const g=lmC(L);return L.s&&L.s.centered?[Math.round(g[0]),Math.round(g[1])]:[Math.round(g[0]-(L.w-L.d)*8),Math.round(g[1]-(L.w+L.d)*4)]};
 function lmStars(L){if(L.site)return'SOON';let g=0,n=0;try{for(let i=CHAPS[L.no-1].from;i<=CHAPS[L.no-1].to&&i<LEVELS.length;i++){g+=(STARS()[i]||0);n+=3}}catch(e){}return g+'/'+n}
 function plaqueSize(L){return[Math.ceil(Math.max(tw(L.no+' '+L.name),tw(lmStars(L)))+10),19]}
 function plaque(c,cx,cy,L,hot){const z=plaqueSize(L),w=z[0],h=z[1],x=cx-w/2,y=cy-h/2;

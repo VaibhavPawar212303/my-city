@@ -7,11 +7,11 @@ function pileSprite(r,col,top){const k=r+col;if(pcache[k])return pcache[k];const
  for(let i=0;i<9;i++){const a=R(i,r)*6.28,d=R(r,i)*rho*.85,s=new THREE.Mesh(new THREE.IcosahedronGeometry(.035,0),M(i%2?top:col,.9));s.position.set(Math.cos(a)*d,Math.max(0,h*(1-d/rho)*.8),Math.sin(a)*d);g.add(s)}
  g.add(hshadow(rho*2.6,rho*2.2));
  const W=Math.ceil(2*r+16),H=Math.ceil(r*1.2+16);return pcache[k]={cv:vshot(W,H,Math.floor(W/2),H-9,g),ax:Math.floor(W/2),ay:H-9}}
-function pipesSprite(){const g=new THREE.Group(),m=M(0x6b7480,.5),inn=M(0x2a2f3a,.8);
+function pipesSprite(rot){rot=rot||0;const g=new THREE.Group(),m=M(0x6b7480,.5),inn=M(0x2a2f3a,.8);
  for(let j=0;j<3;j++)for(let i=0;i<4-j;i++){const z=(i-(3-j)/2)*.27,y=.12+j*.22,c=cyl(.12,.12,.9,m,16);c.rotation.z=Math.PI/2;c.position.set(0,y,z);g.add(c);
   const e=new THREE.Mesh(new THREE.CircleGeometry(.085,14),inn);e.rotation.y=Math.PI/2;e.position.set(.452,y,z);g.add(e);const e2=new THREE.Mesh(new THREE.CircleGeometry(.085,14),inn);e2.rotation.y=-Math.PI/2;e2.position.set(-.452,y,z);g.add(e2)}
  for(const x of[-.3,.3])g.add(at(rbox(.06,.06,1.0,.01,M(0x8a6a44,.8)),x,0,0));
- g.add(hshadow(1.2,1.2));return{cv:vshot(56,48,28,38,g),ax:28,ay:38}}
+ g.add(hshadow(1.2,1.2));const piv=new THREE.Group();piv.add(g);piv.rotation.y=-rot*Math.PI/2;return{cv:vshot(56,48,28,38,piv),ax:28,ay:38}}
 function coneSprite(){const g=new THREE.Group();g.add(at(rbox(.3,.03,.3,.01,M(0xb8321f,.7)),0,0,0));const c=cyl(.05,.12,.34,M(0xe8624a,.6),16);c.position.y=.2;g.add(c);const b=cyl(.075,.09,.06,M(0xfffdf8,.6),16);b.position.y=.2;g.add(b);const b2=cyl(.06,.07,.04,M(0xfffdf8,.6),16);b2.position.y=.31;g.add(b2);g.add(hshadow(.4,.4));return{cv:vshot(24,28,12,20,g),ax:12,ay:20}}
 function loadSprite(){const g=new THREE.Group(),sl=M(0x2a2f3a,.6);g.add(at(rbox(.14,.12,.14,.02,M(0xe8624a,.5)),0,-.12,0));
  for(const sx of[-1,1])for(const sz of[-1,1])g.add(rod([0,-.12,0],[sx*.2,-.45,sz*.12],.008,sl));

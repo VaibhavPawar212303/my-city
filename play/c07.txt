@@ -35,7 +35,7 @@ function drawSiteGround(c){
 let OBJ=[];
 function rebuildObjs(){
  const o=[];const pushImg=(k,x,y,s)=>{const a=P(x,y);o.push({k,sx:a[0],sy:a[1],im:s.cv,ax:s.ax,ay:s.ay})};
- const pushBig=(cx,cy,s,w,d,dk)=>{const q=RT(cx,cy);o.push({k:q[0]+q[1]+dk,sx:Math.round(OX+(q[0]-q[1])*16-(w-d)*8),sy:Math.round(OY+(q[0]+q[1])*8-(w+d)*4),im:s.cv,ax:s.ax,ay:s.ay})};
+ const pushBig=(cx,cy,s,w,d,dk)=>{const q=RT(cx,cy);o.push({k:q[0]+q[1]+dk,sx:s.centered?Math.round(OX+(q[0]-q[1])*16):Math.round(OX+(q[0]-q[1])*16-(w-d)*8),sy:s.centered?Math.round(OY+(q[0]+q[1])*8):Math.round(OY+(q[0]+q[1])*8-(w+d)*4),im:s.cv,ax:s.ax,ay:s.ay})};
  pushBig(BX+1.5,BY+1.05,BANKS,3,2.1,2.55);LM.forEach(L=>{if(L.id!=='c2')pushBig(L.cx,L.cy,L.s,L.w,L.d,L.dk)});{const q=P(BX+3.2,BY+2.1);o.push({k:DP(BX+3.2,BY+2.1)+0.4,sx:q[0],sy:q[1],im:ATMS.cv,ax:ATMS.ax,ay:ATMS.ay})}
  o.push({k:DP(12,12)+0.3,sx:P(12,12)[0],sy:P(12,12)[1],fn:(c,t,a)=>{ell(c,a[0],a[1]+4,16,8,'#a59d84');ell(c,a[0],a[1],16,8,'#cfc7ae');ell(c,a[0],a[1],13,6,'#4aa8e8');ell(c,a[0],a[1]+1,9,4,'#7cc8f2');
   c.fillStyle='#d9d1b8';c.fillRect(a[0]-1,a[1]-12,3,12);ell(c,a[0],a[1]-12,5,2,'#d9d1b8');ell(c,a[0],a[1]-12,3,1,'#7cc8f2');

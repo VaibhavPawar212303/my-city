@@ -1,6 +1,5 @@
 // ---- landmarks: bank, school, tower, stadium ----
-function lsprite(o){const w=o.w,d=o.d,h=o.h,rise=o.rise||0,top=o.top||0,sl=Math.min(1.8,.35+h/38),ax=Math.ceil(d*16)+12,ay=Math.ceil(h+rise+top+16),W=ax+Math.ceil((w+sl)*16)+14,H=ay+Math.ceil((w+d)*8)+10;
- const g=buildB(o);if(o.x3)o.x3(g);return{cv:vshot(W,H,ax,ay,g),ax,ay,w,d}}
+function lsprite(o,rot){return bsprite(o,rot||0)}
 function signTex(txt,fg,bg){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,256,64);x.fillStyle=fg;x.font='700 44px Georgia,serif';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,128,34);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
 function bankX3(g){const w=3,d=2.1,h=24,cm=M(0xfff6e0,.6),st=M(0xe6dcc6,.8);
  g.add(at(rbox(2.0,hu(2),.4,.02,st),1.5,0,d+.2));
@@ -36,7 +35,13 @@ function buildStadium(){const g=new THREE.Group(),rho=2.39,wall=M(0xe8dfc8,.8),D
  for(let i=0;i<ct.length-1;i++){const a=ct[i],b=ct[i+1];g.add(rod([a[0],hu(26),a[1]],[b[0],hu(26),b[1]],.025,bm));g.add(rod([a[0],hu(19),a[1]],[b[0],hu(19),b[1]],.018,bm))}
  for(const m of[[-42.1,-17.9],[43.2,-16.5],[-33.5,18],[33.5,18.6]]){const sx=m[0]/16,sy=m[1]/8,x=(sx+sy)/2,z=(sy-sx)/2;g.add(rod([x,0,z],[x,hu(44),z],.025,M(0x6b7480,.5)));g.add(at(rbox(.3,hu(5),.1,.02,M(0x2a2f3a,.5)),x,hu(44),z));g.add(at(rbox(.26,hu(3),.02,.005,M(0xfff3b0,.2)),x,hu(45),z+.055))}
  return g}
-const landmarks=(()=>{const bank=lsprite({w:3,d:2.1,h:24,rise:13,top:14,kind:'gable',wall:'#efe3cc',roof:'#c0402e',win:[4,1,8,0,9,.34],door:{col:'#5b3a22',w:.5,h:11,u:1.5},x3:bankX3}),
- school=lsprite({w:2.8,d:2.0,h:38,kind:'flat',wall:'#c9683e',roofc:'#a8532f',tex:'brick',win:[6,3,10,9.5,6.2,.3],door:{col:'#2e9e6e',w:.55,h:9},top:36,par:3,x3:schoolX3}),
- tower=lsprite({w:2.2,d:2.2,h:72,kind:'flat',wall:'#4a86c6',roofc:'#35557e',strips:{z0:7,rh:8.2,wh:5.6,n:8},door:{col:'#e8f2fb',w:.6,h:8},antenna:true,top:26,par:4,ac:[[.5,.5],[1.2,1.1]]}),
- stad={cv:vshot(150,160,75,119,buildStadium()),ax:75,ay:82};return{bank,school,tower,stad}})();
+const LM_SPEC={
+ bank:{w:3,d:2.1,h:24,rise:13,top:14,kind:'gable',wall:'#efe3cc',roof:'#c0402e',win:[4,1,8,0,9,.34],door:{col:'#5b3a22',w:.5,h:11,u:1.5},x3:bankX3},
+ school:{w:2.8,d:2.0,h:38,kind:'flat',wall:'#c9683e',roofc:'#a8532f',tex:'brick',win:[6,3,10,9.5,6.2,.3],door:{col:'#2e9e6e',w:.55,h:9},top:36,par:3,x3:schoolX3},
+ tower:{w:2.2,d:2.2,h:72,kind:'flat',wall:'#4a86c6',roofc:'#35557e',strips:{z0:7,rh:8.2,wh:5.6,n:8},door:{col:'#e8f2fb',w:.6,h:8},antenna:true,top:26,par:4,ac:[[.5,.5],[1.2,1.1]]}};
+function buildLandmarks(rot){rot=rot||0;
+ const bank=lsprite(LM_SPEC.bank,rot),school=lsprite(LM_SPEC.school,rot),tower=lsprite(LM_SPEC.tower,rot);
+ const sg=new THREE.Group();sg.add(buildStadium());sg.rotation.y=-rot*Math.PI/2;
+ const stad={cv:vshot(160,164,80,119,sg),ax:80,ay:119,w:4.6,d:4.6,centered:true};
+ return{bank,school,tower,stad}}
+const landmarks=buildLandmarks(0);
