@@ -9,8 +9,8 @@ function buildTree(kind){const g=new THREE.Group(),pal=TP[kind]||TP.g;const bark
  L.forEach((l,i)=>{const t=Math.min(1,Math.max(0,(l[1]-1.9)/1.6));const col=new THREE.Color(pal[0]).lerp(new THREE.Color(pal[1]),.4+.6*t);const m=new THREE.Mesh(lumpGeo(l[3],i*3.1),M(col,.7));m.position.set(l[0],l[1],l[2]);g.add(m);
   for(let k=0;k<9;k++){const a=R(i,k)*6.28,e=.2+R(k,i)*1.0,r=l[3]*.92;const cm=new THREE.Mesh(new THREE.IcosahedronGeometry(.3+R(i+k,2)*.12,2),M(new THREE.Color(pal[1]).lerp(new THREE.Color(pal[2]),R(k,i+5)),.65));cm.scale.set(1.2,.7,1.2);cm.position.set(l[0]+Math.cos(a)*Math.sin(e)*r,l[1]+Math.cos(e)*r*.95,l[2]+Math.sin(a)*Math.sin(e)*r);cm.lookAt(l[0],l[1],l[2]);cm.rotateX(Math.PI/2);g.add(cm)}});
  return g}
-const tcache={};
-function tree(kind){let t=tcache[kind];if(!t){const gp=buildTree(kind);sc.add(gp);rdT.render(sc,camT);sc.remove(gp);const cv=document.createElement('canvas');cv.width=60*K;cv.height=76*K;cv.getContext('2d').drawImage(rdT.domElement,0,0);t=tcache[kind]={cv,ax:30,ay:68}}return t}
+const tcache={},TS=0.65;
+function tree(kind){let t=tcache[kind];if(!t){const gp=buildTree(kind);gp.scale.setScalar(TS);sc.add(gp);rdT.render(sc,camT);sc.remove(gp);const cv=document.createElement('canvas');cv.width=60*K;cv.height=76*K;cv.getContext('2d').drawImage(rdT.domElement,0,0);t=tcache[kind]={cv,ax:30,ay:68}}return t}
 const cache=new Map();
 function shot(sp,yaw,ph){const grp=build(sp,ph);grp.rotation.y=yaw;sc.add(grp);rd.render(sc,cam);sc.remove(grp);grp.traverse(o=>{if(o.geometry)o.geometry.dispose()});
  const cv=document.createElement('canvas');cv.width=SZ;cv.height=Math.round(SZ*1.35);cv.getContext('2d').drawImage(rd.domElement,0,0);return cv}

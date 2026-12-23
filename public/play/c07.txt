@@ -59,25 +59,26 @@ function depthOf(o,boxes){const u=(o.sx-OX)/16,v=(o.sy-OY)/8,qx=o.q?o.q[0]:(u+v)
  for(let i=0;i<boxes.length;i++){const b=boxes[i],[x0,y0,x1,y1]=b.box;if(qx<x0-2.5||qx>x1+2.5||qy<y0-2.5||qy>y1+2.5)continue;
   if((qx>=x1&&qy>=y0)||(qy>=y1&&qx>=x0))lo=Math.max(lo,b.k+0.01);else if((qx<=x0&&qy<y1)||(qy<=y0&&qx<x1))hi=Math.min(hi,b.k-0.01)}
  return Math.max(lo,Math.min(hi,o.k))}
+const HS=2.4;
 // height of the range at a world point: every peak nearby adds a cone, so neighbours join into ridges
 function hillH(x,y){const cx=Math.floor(x),cy=Math.floor(y);let m=0,m2=0;
- for(let j=cy-1;j<=cy+1;j++)for(let i=cx-1;i<=cx+1;i++){if(!inb(i,j)||!hills.has(I(i,j)))continue;
-  const d=Math.hypot(x-(i+0.3+hash(i,j)*0.4),y-(j+0.3+hash(j,i)*0.4)),v=hills.get(I(i,j))*15*Math.pow(Math.max(0,1-d/1.05),0.9);if(v>m){m2=m;m=v}else if(v>m2)m2=v}
- return(m+m2*0.3)*(0.7+0.6*vnoise(x*2.6+3,y*2.6+7))}
+ for(let j=cy-2;j<=cy+2;j++)for(let i=cx-2;i<=cx+2;i++){if(!inb(i,j)||!hills.has(I(i,j)))continue;
+  const d=Math.hypot(x-(i+0.3+hash(i,j)*0.4),y-(j+0.3+hash(j,i)*0.4)),v=hills.get(I(i,j))*15*HS*Math.pow(Math.max(0,1-d/1.9),1.05);if(v>m){m2=m;m=v}else if(v>m2)m2=v}
+ return(m+m2*0.15)*(0.88+0.24*vnoise(x*1.5+3,y*1.5+7))}
 const mixC=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*Math.max(0,Math.min(1,t)));
 // the same tile as a soft 3D mesh, cached until it or a neighbour changes
 const hcache=new Map();
-function hillMesh(x,y){let key=ROT+':'+x+','+y+':';for(let j=-2;j<3;j++)for(let k=-2;k<3;k++){const i=inb(x+k,y+j)?I(x+k,y+j):-1;key+=i<0?'-':hills.has(i)?hills.get(i):verge(x+k,y+j)?'v':'-'}
+function hillMesh(x,y){let key=ROT+':'+x+','+y+':';for(let j=-3;j<4;j++)for(let k=-3;k<4;k++){const i=inb(x+k,y+j)?I(x+k,y+j):-1;key+=i<0?'-':hills.has(i)?hills.get(i):verge(x+k,y+j)?'v':'-'}
  if(hcache.has(key))return hcache.get(key);
  const S=0.125,o=RT(x+0.5,y+0.5),ok=(i,j)=>verge(i,j)||(inb(i,j)&&hills.has(I(i,j))),pos=[],col=[],idx=[],trees=[],id=new Map(),P2=[];
  const V=(gx,gy)=>{const k=gx+','+gy;let v=id.get(k);if(v)return v;const wx=gx*S+(hash(gx,gy+31)-0.5)*0.05,wy=gy*S+(hash(gy+17,gx)-0.5)*0.05,tx=Math.floor(gx*S),ty=Math.floor(gy*S),
    open=[[0,0],[-1,0],[0,-1],[-1,-1]].every(d=>ok(gx%8?tx:tx+d[0],gy%8?ty:ty+d[1])),h=open?hillH(wx,wy):0,q=RT(wx,wy),dx=q[0]-o[0],dz=q[1]-o[1],r=vnoise(wx*3.1+11,wy*3.1+5);
   v={i:pos.length/3,h,p:[dx,h/19.6-0.01,dz]};id.set(k,v);pos.push(...v.p);
-  col.push(h+r*14>46?0xf2f6fb:h+r*16>30?(r>0.5?0x9c9282:0x857a69):h+r*12>19?0x6f8a48:r>0.55?0x57a53a:0x4c9636);P2.push([(dx-dz)*16,(dx+dz)*8-h]);return v};
+  col.push(h/HS+r*14>46?0xf2f6fb:h/HS+r*16>30?(r>0.5?0x9c9282:0x857a69):h/HS+r*12>19?0x6f8a48:r>0.55?0x57a53a:0x4c9636);P2.push([(dx-dz)*16,(dx+dz)*8-h]);return v};
  for(let gy=y*8-2;gy<y*8+10;gy++)for(let gx=x*8-2;gx<x*8+10;gx++){const a=V(gx,gy),b=V(gx+1,gy),c=V(gx+1,gy+1),d=V(gx,gy+1);if(Math.max(a.h,b.h,c.h,d.h)<0.6)continue;idx.push(a.i,c.i,b.i,a.i,d.i,c.i);
-  const r=hash(gx+5,gy+9);if(a.h>2&&a.h<24&&r<0.07)trees.push([a.p[0],a.p[1],a.p[2],r<0.045?1:0,0.75+r*5])}
- let m=null;if(idx.length){const xs=P2.map(p=>p[0]),ys=P2.map(p=>p[1]),px=Math.ceil(-Math.min(...xs))+12,py=Math.ceil(-Math.min(...ys))+20;
-  m=S3.mountain(pos,col,idx,trees,px+Math.ceil(Math.max(...xs))+12,py+Math.ceil(Math.max(...ys))+8,px,py);m.px=px;m.py=py}
+  const r=hash(gx+5,gy+9);if(a.h>2&&r<0.5*(1-a.h/(36*HS))&&gx>=x*8+1&&gx<=x*8+7&&gy>=y*8+1&&gy<=y*8+7)trees.push([a.p[0],a.p[1],a.p[2],hash(gx+2,gy+3)<0.85?1:0,0.75+r])}
+ let m=null;if(idx.length){const xs=P2.map(p=>p[0]),ys=P2.map(p=>p[1]),px=Math.ceil(-Math.min(...xs))+24,py=Math.ceil(-Math.min(...ys))+52;
+  m=S3.mountain(pos,col,idx,trees,px+Math.ceil(Math.max(...xs))+24,py+Math.ceil(Math.max(...ys))+8,px,py);m.px=px;m.py=py}
  if(hcache.size>200)hcache.clear();hcache.set(key,m);return m}
 // one tile of the range, drawn once into its own sprite; the 0.25 margin overlaps neighbours with identical triangles
 function hillSprite(x,y){const S=0.25,V=(gx,gy)=>{const wx=gx*S+(hash(gx,gy+31)-0.5)*0.12,wy=gy*S+(hash(gy+17,gx)-0.5)*0.12,tx=Math.floor(gx*S),ty=Math.floor(gy*S),
@@ -90,14 +91,14 @@ function hillSprite(x,y){const S=0.25,V=(gx,gy)=>{const wx=gx*S+(hash(gx,gy+31)-
  const c=cv.getContext('2d');c.scale(K,K);c.translate(-x0,-y0);
  const tri=(A,B,C,n)=>{const u=[B.q[0]-A.q[0],B.q[1]-A.q[1],(B.h-A.h)/16],w=[C.q[0]-A.q[0],C.q[1]-A.q[1],(C.h-A.h)/16];
   let nx=u[1]*w[2]-u[2]*w[1],ny=u[2]*w[0]-u[0]*w[2],nz=u[0]*w[1]-u[1]*w[0];const len=Math.hypot(nx,ny,nz)||1;if(nz<0){nx=-nx;ny=-ny;nz=-nz}nx/=len;ny/=len;nz/=len;
-  const h=(A.h+B.h+C.h)/3,r=hash(n,n*7+3),steep=1-nz;
+  const h=(A.h+B.h+C.h)/3/HS,r=hash(n,n*7+3),steep=1-nz;
   let col=mixC([99,176,66],[62,126,48],h/22);
   col=mixC(col,[134,118,92],(h-17)/10+(steep-0.42)*2.2+(r-0.5)*0.5);
   if(h+(r-0.5)*9>37)col=[236,242,248];
   const l=Math.max(0.55,Math.min(1.22,0.45+0.75*(-0.55*nx+0.35*ny+0.76*nz)+(r-0.5)*0.1)),rgb='rgb('+col.map(v=>Math.min(255,Math.round(v*l))).join(',')+')';
   c.beginPath();c.moveTo(A.p[0],A.p[1]);c.lineTo(B.p[0],B.p[1]);c.lineTo(C.p[0],C.p[1]);c.closePath();c.fillStyle=rgb;c.fill();c.strokeStyle=rgb;c.lineWidth=0.5;c.stroke()};
  cells.forEach(o=>{const[A,B,C,D]=o.v,n=o.gx*97+o.gy;if(hash(o.gx,o.gy)<0.5){tri(A,B,C,n);tri(A,C,D,n+1)}else{tri(A,B,D,n);tri(B,C,D,n+1)}
-  const h=(A.h+B.h+C.h+D.h)/4,r=hash(o.gx+5,o.gy+9);
+  const h=(A.h+B.h+C.h+D.h)/4/HS,r=hash(o.gx+5,o.gy+9);
   if(h>2&&h<22&&r<0.22){const t=TREES[r<0.15?'p':'g'],z=0.34+r,mx=(A.p[0]+C.p[0])/2,my=(A.p[1]+C.p[1])/2;c.drawImage(t.cv,mx-t.ax*z,my-t.ay*z,t.cv.width/K*z,t.cv.height/K*z)}});
  return{cv,x0,y0}}
 function rebuildObjs(){
