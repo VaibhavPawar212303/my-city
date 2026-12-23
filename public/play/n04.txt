@@ -18,7 +18,7 @@ function lmAt(w){let best=null,bk=-1e9;for(const L of LM){const a=lmA(L),s=L.s,W
   const inS=L.zones?L.zones.some(z=>{const gg=lmC({cx:z[0],cy:z[1]});return Math.abs(w[0]-gg[0])<=z[2]&&w[1]>=gg[1]-z[3]&&w[1]<=gg[1]+z[4]}):L.site?(Math.abs(w[0]-g[0])<=34&&Math.abs(w[1]-g[1])<=20):w[0]>=a[0]-s.ax+W*0.14&&w[0]<=a[0]-s.ax+W*0.86&&w[1]>=a[1]-s.ay+H*0.12&&w[1]<=a[1]-s.ay+H*0.95;
   const inP=Math.abs(w[0]-g[0])<=z[0]/2+1&&w[1]>=py-z[1]/2-1&&w[1]<=py+z[1]/2+3;
   if(inS||inP){const k=DP(L.cx,L.cy)+(inP?5:0);if(k>bk){bk=k;best=L}}}return best}
-function ensureLots(){let ch=false;LOTS.forEach(r=>{for(let y=r[1];y<=r[3];y++)for(let x=r[0];x<=r[2];x++){const i=I(x,y);if(terr[i]!==2){terr[i]=2;ch=true}road[i]=0;trees.delete(i);fences.delete(i);boats.delete(i)}});
+function ensureLots(){let ch=false;LOTS.forEach(r=>{for(let y=r[1];y<=r[3];y++)for(let x=r[0];x<=r[2];x++){const i=I(x,y);if(terr[i]!==2){terr[i]=2;ch=true}road[i]=0;trees.delete(i);fences.delete(i);boats.delete(i);hills.delete(i)}});
  const n=blds.length;blds=blds.filter(b=>!LOTS.some(r=>b.x<=r[2]&&b.x+1>=r[0]&&b.y<=r[3]&&b.y+1>=r[1]));if(blds.length!==n||ch){rebuildOcc();dirtyG=dirtyO=true}}
 let hoverLM=null;
 function closePanel(){const P=$('cityPanel');if(P)P.classList.remove('on')}

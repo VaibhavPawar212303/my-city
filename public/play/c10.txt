@@ -17,6 +17,7 @@ function icon(id,cv){const c=cv.getContext('2d');c.imageSmoothingEnabled=true;c.
  else if(id==='water'){dia('#2f8fd8','#1c5f9a');c.fillStyle='#eaf7ff';c.fillRect(14,15,4,1);c.fillRect(22,19,3,1)}
  else if(id==='land'){dia('#5aa83c','#2e6a24');c.fillStyle='#8bd466';c.fillRect(14,15,2,1);c.fillRect(24,18,2,1);c.fillRect(19,12,2,1)}
  else if(id==='beach'){dia('#e6d2a8','#d9c598');c.fillStyle='#eaf7ff';c.fillRect(13,17,3,1);c.fillRect(22,20,2,1);c.fillStyle='#2f8fd8';c.fillRect(17,22,6,2)}
+ else if(id==='hill'){fillPoly(c,[[2,27],[14,9],[26,27]],'#5f9a3c');fillPoly(c,[[10,27],[25,4],[38,27]],'#8d8371');fillPoly(c,[[20,12],[25,4],[30,12],[25,10]],'#f4f8fc')}
  else if(id==='bull'){dia('#d9d1b8','#8a8473');line(c,[12,10],[28,22],'#c4382a');line(c,[12,11],[28,23],'#c4382a');line(c,[28,10],[12,22],'#c4382a');line(c,[28,11],[12,23],'#c4382a')}}
 function buildTools(){const tb=$('cityTools');tb.innerHTML='';
  TOOLS.forEach(t=>{const b=document.createElement('button');b.className='ct'+(t.id===tool?' on':'');b.dataset.tool=t.id;b.innerHTML='<canvas width="40" height="32"></canvas>'+t.label+'<small>'+t.key+'</small>';icon(t.id,b.firstChild);b.onclick=()=>setTool(t.id);tb.appendChild(b)});

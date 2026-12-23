@@ -42,6 +42,13 @@ function depthOf(o,boxes){const u=(o.sx-OX)/16,v=(o.sy-OY)/8,qx=o.q?o.q[0]:(u+v)
  for(let i=0;i<boxes.length;i++){const b=boxes[i],[x0,y0,x1,y1]=b.box;if(qx<x0-2.5||qx>x1+2.5||qy<y0-2.5||qy>y1+2.5)continue;
   if((qx>=x1&&qy>=y0)||(qy>=y1&&qx>=x0))lo=Math.max(lo,b.k+0.01);else if((qx<=x0&&qy<y1)||(qy<=y0&&qx<x1))hi=Math.min(hi,b.k-0.01)}
  return Math.max(lo,Math.min(hi,o.k))}
+// one peak per tile, a little wider than the tile so neighbours join into a range
+function hillDraw(c,x,y,l){const s=0.14,b=[P(x-s,y-s),P(x+1+s,y-s),P(x+1+s,y+1+s),P(x-s,y+1+s)],top=P(x+0.35+hash(x,y)*0.3,y+0.35+hash(y,x)*0.3,l*14);
+ const up=(p,t)=>[Math.round(p[0]+(top[0]-p[0])*t),Math.round(p[1]+(top[1]-p[1])*t)];
+ [0,1,2,3].map(k=>[b[k],b[(k+1)%4]]).sort((m,n)=>m[0][1]+m[1][1]-n[0][1]-n[1][1]).forEach(([p,q])=>{const lit=(p[0]+q[0])/2<top[0]?0:1;
+  fillPoly(c,[p,q,top],['#5f9a3c','#4a7c30'][lit]);
+  if(l>1)fillPoly(c,[up(p,0.4),up(q,0.4),top],['#a49884','#7a705f'][lit]);
+  if(l>2)fillPoly(c,[up(p,0.7),up(q,0.7),top],['#f4f8fc','#c9d6e4'][lit])})}
 function rebuildObjs(){
  const o=[];const pushImg=(k,x,y,s)=>{const a=P(x,y);o.push({k,sx:a[0],sy:a[1],im:s.cv,ax:s.ax,ay:s.ay})};
  const pushBig=(cx,cy,s,w,d,dk)=>{const q=RT(cx,cy),r=ROT%2,hw=(s.centered?s.w:r?d:w)/2,hd=(s.centered?s.d:r?w:d)/2;o.push({box:[q[0]-hw,q[1]-hd,q[0]+hw,q[1]+hd],k:q[0]+q[1]+dk,sx:s.centered?Math.round(OX+(q[0]-q[1])*16):Math.round(OX+(q[0]-q[1])*16-(w-d)*8),sy:s.centered?Math.round(OY+(q[0]+q[1])*8):Math.round(OY+(q[0]+q[1])*8-(w+d)*4),im:s.cv,ax:s.ax,ay:s.ay})};
@@ -50,7 +57,7 @@ function rebuildObjs(){
   c.fillStyle='#d9d1b8';c.fillRect(a[0]-1,a[1]-12,3,12);ell(c,a[0],a[1]-12,5,2,'#d9d1b8');ell(c,a[0],a[1]-12,3,1,'#7cc8f2');
   const ph=(t/160)|0;c.fillStyle='#e8f8ff';for(let k=0;k<5;k++){const u=((ph+k)%5)/5;c.fillRect(a[0]-1+Math.round(Math.sin(k*1.3)*3*u),a[1]-14-Math.round((1-Math.abs(u-0.5)*2)*7)+Math.round(u*5),1,1)}}});
  [[10.2,8.2],[13.8,8.2],[10.2,12.6],[13.8,12.6]].forEach(l=>{const a=P(l[0],l[1]);o.push({k:DP(l[0],l[1])+0.1,sx:a[0],sy:a[1],fn:(c,t,a)=>{c.fillStyle='#3a3f4a';c.fillRect(a[0],a[1]-20,2,20);ell(c,a[0]+1,a[1]-22,3,3,'#ffd978');c.fillStyle='#fff0b0';c.fillRect(a[0],a[1]-23,1,1)}})});
- for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=I(x,y);if(terr[i]!==0||road[i]||occ[i]||trees.has(i)||fences.has(i)||(x+y)%4!==0)continue;
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=I(x,y);if(terr[i]!==0||road[i]||occ[i]||trees.has(i)||fences.has(i)||hills.has(i)||(x+y)%4!==0)continue;
   const d=[[0,-1],[1,0],[0,1],[-1,0]].find(d=>roadAt(x+d[0],y+d[1]));if(!d)continue;
   const lx=x+0.5+d[0]*0.02,ly=y+0.5+d[1]*0.02,a=P(lx,ly),rv=RV(d[0],d[1]),ex=(rv[0]-rv[1])*5,ey=Math.round((rv[0]+rv[1])*2.5);
   o.push({k:DP(lx,ly)+0.45,sx:a[0],sy:a[1],fn:(c,t,a)=>{ell(c,a[0],a[1]+1,3,1,'#5a5f69');c.fillStyle='#737a87';c.fillRect(a[0],a[1]-26,2,26);c.fillStyle='#8b93a0';c.fillRect(a[0],a[1]-26,1,26);
@@ -61,6 +68,7 @@ function rebuildObjs(){
    nb.forEach(q=>{const ddx=q[0]-X,ddy=q[1]-Y;for(const h of[8,4]){line(c,[X,Y-h],[X+ddx,Y-h+ddy],'#c79a5c');line(c,[X,Y-h+1],[X+ddx,Y-h+1+ddy],'#8d6a3a')}});
    c.fillStyle='#b58b52';c.fillRect(X-1,Y-10,3,10);c.fillStyle='#8d6a3a';c.fillRect(X+1,Y-10,1,10);c.fillStyle='#e0b878';c.fillRect(X-1,Y-11,3,1)}})});
  boats.forEach(i=>{const x=i%N,y=(i/N)|0,a=P(x+0.5,y+0.5);o.push({k:DP(x+0.5,y+0.5)+0.1,sx:a[0],sy:a[1],fn:(c,t,a)=>boatDraw(c,t,a,i)})});
+ hills.forEach((l,i)=>{const x=i%N,y=(i/N)|0,q=RT(x+0.5,y+0.5),a=P(x+0.5,y+0.5);o.push({box:[q[0]-0.5,q[1]-0.5,q[0]+0.5,q[1]+0.5],k:q[0]+q[1]+0.3,sx:a[0],sy:a[1],fn:c=>hillDraw(c,x,y,l)})});
  siteStatic(o,pushBig);
  blds.forEach(b=>{const s=BSET[b.t][b.v];pushBig(b.x+1,b.y+1,s,s.w,s.d,1.8)});
  trees.forEach((k,i)=>{const x=i%N,y=(i/N)|0,tx=x+0.25+hash(x,y)*0.5,ty=y+0.25+hash(y,x)*0.5;pushImg(DP(tx,ty)+0.4,tx,ty,TREES[k])});
