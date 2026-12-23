@@ -31,13 +31,18 @@ function buildB(o,noSh){const g=new THREE.Group(),w=o.w,d=o.d,H=hu(o.h),rise=hu(
  const kind=o.kind,ov=.14;
  if(kind==='gable'){const rc=M(o.roof,.55),th=Math.atan(rise/(d/2+ov)),L=Math.hypot(d/2+ov,rise),e=H-hu(1);
   for(const s of[1,-1]){const sl=new THREE.Mesh(new THREE.BoxGeometry(w+2*ov,.035,L),rc);sl.position.set(w/2,e+rise/2+.0,d/2+s*((d/2+ov)/2));sl.rotation.x=s*th;g.add(sl)}
-  const sh=new THREE.Shape();sh.moveTo(-d/2,0);sh.lineTo(d/2,0);sh.lineTo(0,rise);sh.closePath();const gg=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:w,bevelEnabled:false}),wm);gg.rotation.y=Math.PI/2;gg.position.set(0,H-.005,d/2);g.add(gg);
-  g.add(at(rbox(w+2*ov+.02,.04,.06,.015,M(new THREE.Color(o.roof).multiplyScalar(1.2),.5)),w/2,e+rise,d/2));
-  if(o.chimney){const cu=w*.74,cv=d*.3;g.add(at(rbox(.2,hu(18),.2,.02,M(0xb0502e,.8)),cu,H+rise*(1-Math.abs(cv-d/2)/(d/2+ov))-hu(2),cv));g.add(at(rbox(.26,hu(2),.26,.01,M(0xd9d2c4,.7)),cu,H+rise*(1-Math.abs(cv-d/2)/(d/2+ov))+hu(15),cv))}}
+  const tile=M(new THREE.Color(o.roof).multiplyScalar(.82),.7);for(const s of[1,-1])for(let i=1;i<6;i++){const f=i/6,row=at(rbox(w+2*ov+.01,.022,.03,.006,tile),w/2,e+rise*(1-f)+.008,d/2+s*(d/2+ov)*f);row.rotation.x=s*th;g.add(row)}
+  const sh=new THREE.Shape();sh.moveTo(-d/2,0);sh.lineTo(d/2,0);sh.lineTo(0,rise-hu(2));sh.closePath();const gg=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:w,bevelEnabled:false}),wm);gg.rotation.y=Math.PI/2;gg.position.set(0,H-.005,d/2);g.add(gg);
+  g.add(at(rbox(w+2*ov+.02,.035,.045,.012,M(new THREE.Color(o.roof).multiplyScalar(.7),.6)),w/2,e+rise,d/2));
+  for(const s of[1,-1])g.add(at(rbox(w+2*ov+.02,.045,.03,.008,WHT),w/2,e-.025,d/2+s*(d/2+ov)));
+  if(o.chimney){const cu=w*.74,cv=d*.3;g.add(at(rbox(.18,hu(12),.18,.02,M(0xb0502e,.8)),cu,H+rise*(1-Math.abs(cv-d/2)/(d/2+ov))-hu(2),cv));g.add(at(rbox(.23,hu(2),.23,.01,M(0xd9d2c4,.7)),cu,H+rise*(1-Math.abs(cv-d/2)/(d/2+ov))+hu(9),cv))}}
  else if(kind==='hip'){const rc=o.roof,ri=d/2,u0=-ov,u1=w+ov,v0=-ov,v1=d+ov,vm=d/2,e=H-hu(1),T=H+rise,
   P=[[u0,e,v0],[u1,e,v0],[u1,e,v1],[u0,e,v1],[ri,T,vm],[w-ri,T,vm]],tri=[[3,2,5],[3,5,4],[1,0,4],[1,4,5],[2,1,5],[0,3,4]],pos=[];
   tri.forEach(t=>t.forEach(i=>pos.push(...P[i])));const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));bg.computeVertexNormals();
-  const mt=M(rc,.55);mt.side=THREE.DoubleSide;g.add(new THREE.Mesh(bg,mt))}
+  const mt=M(rc,.55);mt.side=THREE.DoubleSide;g.add(new THREE.Mesh(bg,mt));
+  const tile=M(new THREE.Color(rc).multiplyScalar(.8),.7),mix=(a,b,f)=>a+(b-a)*f;for(let i=0;i<5;i++){const f=i/5,x0=mix(u0,ri,f),x1=mix(u1,w-ri,f),z0=mix(v0,vm,f),z1=mix(v1,vm,f),y=mix(e,T,f);
+   for(const z of[z0,z1])g.add(at(rbox(x1-x0,.028,.035,.006,tile),(x0+x1)/2,y-.008,z));for(const x of[x0,x1])g.add(at(rbox(.035,.028,z1-z0,.006,tile),x,y-.008,vm))}
+  g.add(at(rbox(w-2*ri+.08,.035,.06,.012,tile),w/2,T-.012,vm))}
  else{const par=hu(o.par||3),rc=o.roofc||'#888888';g.add(at(rbox(w+.06,par,d+.06,.02,M(rc,.7)),w/2,H,d/2));g.add(at(rbox(w-.2,.01,d-.2,.004,M(0x8f959f,.8)),w/2,H+par-.004,d/2));
   (o.ac||[]).forEach(a=>g.add(at(rbox(.26,hu(3),.2,.015,M(0xc4ccd6,.5)),a[0]+.2,H+par,a[1]+.16)));
   if(o.tank){const t=o.tank,c=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,hu(7),16),M(0xf2c13a,.5));c.position.set(t[0],H+par+hu(3.5),t[1]);g.add(c)}
