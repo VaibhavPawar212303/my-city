@@ -20,16 +20,20 @@ function syncTrains(){trains=trains.filter(t=>t.pts.every(p=>railAt(p[0],p[1])))
   const nb=i=>T4.map(d=>[i%N+d[0],((i/N)|0)+d[1]]).filter(p=>railAt(p[0],p[1])),a=comp.reduce((m,i)=>nb(i).length<nb(m).length?i:m,comp[0]);
   trains.push({pts:[[a%N,(a/N)|0],nb(a)[0]],d:0,wait:0,stop:-1,cars:[]})}
  trains.length=Math.min(trains.length,3)}
-function trainAt(t,s){s=Math.max(0,s);const i=Math.min(t.pts.length-2,Math.floor(s)),a=t.pts[i],b=t.pts[i+1],f=s-i;return{x:a[0]+0.5+(b[0]-a[0])*f,y:a[1]+0.5+(b[1]-a[1])*f,dx:b[0]-a[0],dy:b[1]-a[1]}}
-function stepTrain(t,dt){if(t.wait>0)t.wait-=dt;else t.d+=1.7*dt;
- let g=0;while(t.d>t.pts.length-1&&g++<4){const n=t.pts.length,[x,y]=t.pts[n-1],[px,py]=t.pts[n-2],key=I(x,y);
-  if(t.stop!==key&&near(x,y,occ)&&[-1,0,1].some(j=>[-1,0,1].some(k=>inb(x+k,y+j)&&occ[I(x+k,y+j)]&&blds[occ[I(x+k,y+j)]-1].t==='station'))){t.stop=key;t.wait=2.5;t.d=n-1;break}
-  const D=T4.filter(d=>railAt(x+d[0],y+d[1])&&!(x+d[0]===px&&y+d[1]===py));
-  if(!D.length){t.pts.reverse();t.d=Math.min(TLEN,n-1);t.pts.length=Math.ceil(t.d)+1;t.wait=1;break}
+function trainAt(t,s){const n=t.pts.length;s=Math.max(0,Math.min(n-1,s));const i=Math.round(s),a=t.pts[i-1],m=t.pts[i],b=t.pts[i+1];
+ if(a&&b&&(m[0]-a[0])*(b[0]-m[0])+(m[1]-a[1])*(b[1]-m[1])===0){const k=s-i+0.5,u=1-k,A=[(a[0]+m[0])/2,(a[1]+m[1])/2],B=[(b[0]+m[0])/2,(b[1]+m[1])/2],at=j=>u*u*A[j]+2*u*k*m[j]+k*k*B[j],dir=j=>u*(m[j]-A[j])+k*(B[j]-m[j]);
+  return{x:at(0)+0.5,y:at(1)+0.5,dx:dir(0),dy:dir(1)}}
+ const j=Math.min(n-2,Math.floor(s)),p=t.pts[j],q=t.pts[j+1],f=s-j;return{x:p[0]+0.5+(q[0]-p[0])*f,y:p[1]+0.5+(q[1]-p[1])*f,dx:q[0]-p[0],dy:q[1]-p[1]}}
+const atStation=(x,y)=>[-1,0,1].some(j=>[-1,0,1].some(k=>inb(x+k,y+j)&&occ[I(x+k,y+j)]&&blds[occ[I(x+k,y+j)]-1].t==='station'));
+function stepTrain(t,dt){if(t.wait>0)t.wait-=dt;else{const was=Math.floor(t.d),d=t.d+1.7*dt,i=Math.floor(d),p=t.pts[i];t.d=d;
+  if(i>was&&p&&t.stop!==I(p[0],p[1])&&atStation(p[0],p[1])){t.stop=I(p[0],p[1]);t.wait=2.5;t.d=i}}
+ let g=0;while(t.pts.length-1<t.d+1&&g++<4){const n=t.pts.length,[x,y]=t.pts[n-1],[px,py]=t.pts[n-2];
+  const D=T4.filter(d=>railAt(x+d[0],y+d[1])&&!(x+d[0]===px&&y+d[1]===py));if(!D.length)break;
   const st=D.find(d=>d[0]===x-px&&d[1]===y-py),d=st&&Math.random()<0.75?st:D[(Math.random()*D.length)|0];t.pts.push([x+d[0],y+d[1]])}
- while(t.pts.length>6&&t.d>4){t.pts.shift();t.d--}
- t.cars=[0,1,2].map(k=>trainAt(t,t.d-k*0.72))}
-function trainDraw(c,X,Y,v,engine){const along=v[0]!==0,w=along?0.62:0.3,h=along?0.3:0.62,dir=along?v[0]:v[1],
+ const n=t.pts.length;if(t.d>n-1){t.pts.reverse();t.d=Math.min(TLEN,n-1);t.pts.length=Math.ceil(t.d)+1;t.wait=1;t.stop=-1}
+ while(t.pts.length>8&&t.d>4){t.pts.shift();t.d--}
+ t.cars=[0,1,2].map(k=>trainAt(t,t.d-k*0.76))}
+function trainDraw(c,X,Y,v,engine){v=Math.abs(v[0])>=Math.abs(v[1])?[Math.sign(v[0]),0]:[0,Math.sign(v[1])];const along=v[0]!==0,w=along?0.62:0.3,h=along?0.3:0.62,dir=along?v[0]:v[1],
   box=(f,len,wd,z,hz,L,R,T)=>{const bw=along?len:wd,bh=along?wd:len,ox=along?f*dir:0,oy=along?0:f*dir;isoBox(c,ox-bw/2,oy-bh/2,bw,bh,z,hz,L,R,T)};
  c.save();c.translate(X,Y);box(0,0.6,0.26,1,3,'#2a2d34','#1a1c21','#3a3e48');
  if(engine){const parts=[[0.1,()=>box(0.1,0.4,0.24,4,6,'#d9483a','#a8332a','#e8624a')],[-0.19,()=>box(-0.19,0.22,0.3,4,11,'#d9483a','#a8332a','#3a3f4a')]];

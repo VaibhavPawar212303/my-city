@@ -1,0 +1,23 @@
+// ---- railway + mountains, same renderer and materials as the houses and trees ----
+const tcars={};
+function train(engine,yaw){const key=engine+'_'+yaw;if(tcars[key])return tcars[key];const g=new THREE.Group(),dk=M(0x2a2d34,.7),wheel=M(0x1d1f24,.8),
+ add=(o,x,y,z)=>g.add(at(o,x,y,z)),cyl=(r,l,m)=>new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,20),m);
+ add(rbox(.66,.07,.3,.02,dk),0,.07,0);
+ for(const x of[-.22,0,.22])for(const s of[-1,1]){const w=cyl(.07,.05,wheel);w.rotation.x=Math.PI/2;add(w,x,.07,s*.15)}
+ if(engine){const red=M(0xd9483a,.45),boil=cyl(.14,.38,red);boil.rotation.z=Math.PI/2;add(boil,.11,.27,0);
+  for(const x of[-.02,.14,.29]){const r=cyl(.146,.025,M(0xf2c040,.35));r.rotation.z=Math.PI/2;add(r,x,.27,0)}
+  add(rbox(.25,.3,.31,.03,red),-.2,.14,0);add(rbox(.3,.05,.35,.02,M(0x2f5d8a,.55)),-.2,.45,0);add(rbox(.11,.11,.325,.01,GLS),-.19,.28,0);
+  add(cyl(.045,.16,dk),.22,.47,0);add(cyl(.065,.03,dk),.22,.55,0);add(sph(.06,M(0xf2c040,.35)),.05,.41,0);add(sph(.03,M(0xfff6b8,.3)),.32,.27,0)}
+ else{add(rbox(.62,.24,.3,.05,M(0x3f86d6,.5)),0,.14,0);add(rbox(.625,.035,.305,.01,M(0xfffdf8,.6)),0,.18,0);
+  for(const x of[-.2,0,.2])add(rbox(.13,.09,.31,.01,GLS),x,.25,0);add(rbox(.66,.06,.33,.03,M(0xe9eef4,.6)),0,.38,0)}
+ g.scale.setScalar(1.12);const root=new THREE.Group();root.add(g);root.rotation.y=yaw*Math.PI/8;
+ return tcars[key]={cv:vshot(52,48,26,32,root),ax:26,ay:32}}
+// pos/col/idx: the slope mesh around one tile; trees: [x,y,z,kind,size]
+function mountain(pos,col,idx,trees,W,H,px,py){const g=new THREE.Group(),bg=new THREE.BufferGeometry(),c=new THREE.Color(),lin=[];
+ col.forEach(h=>{c.setHex(h);lin.push(c.r,c.g,c.b)});bg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));bg.setAttribute('color',new THREE.Float32BufferAttribute(lin,3));bg.setIndex(idx);bg.computeVertexNormals();
+ const mt=M(0xffffff,.85);mt.vertexColors=true;mt.side=THREE.DoubleSide;g.add(new THREE.Mesh(bg,mt));
+ trees.forEach(([x,y,z,pine,s])=>{const t=new THREE.Group();t.add(at(new THREE.Mesh(new THREE.CylinderGeometry(.025,.04,.14,8),M(0x8a5e38,.9)),0,.07,0));
+  if(pine)for(let k=0;k<3;k++)t.add(at(new THREE.Mesh(new THREE.ConeGeometry(.17-k*.04,.19,14),M(k%2?0x2f8f58:0x1f6a44,.75)),0,.17+k*.1,0));
+  else{t.add(at(new THREE.Mesh(lumpGeo(.15,x*9),M(0x4aa83e,.7)),0,.23,0));t.add(at(new THREE.Mesh(lumpGeo(.1,z*7),M(0x7fd05c,.65)),.04,.32,.03))}
+  t.scale.setScalar(s);g.add(at(t,x,y,z))});
+ return{cv:vshot(W,H,px,py,g)}}

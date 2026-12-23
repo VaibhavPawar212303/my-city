@@ -80,5 +80,11 @@ const BT=[
  {w:1.2,d:1.2,h:52,kind:'flat',wall:'#4d8fc6',roofc:'#3a74a8',strips:{z0:8,rh:7,wh:4.8,n:6},door:{col:'#e8eef6',w:.4,h:6.5},ac:[[.3,.3]],top:8},
  {w:1.9,d:1.9,h:86,kind:'flat',wall:'#2fa4a8',roofc:'#2a8a90',strips:{z0:9,rh:7.2,wh:5,n:10},door:{col:'#e8f6f6',w:.5,h:7},setback:{f:.64,h:16,col:'#2a8a90'},antenna:true,top:36}];
 
-function buildBuildings(rot){return{house:BH.map(o=>bsprite(o,rot)),shop:BS.map(o=>bsprite(o,rot)),apt:BA.map(o=>bsprite(o,rot)),tower:BT.map(o=>bsprite(o,rot))}}
+function stationX3(g){const w=1.8,d=1.05,post=M(0x5a4a3a,.8),add=(o,x,y,z)=>g.add(at(o,x,y,z));
+ add(rbox(w+.14,.07,.42,.015,M(0xcfc7b4,.85)),w/2,0,d+.24);add(rbox(w+.14,.012,.04,.004,M(0xf2c040,.6)),w/2,.07,d+.43);
+ for(const x of[.08,w/2,w-.08])add(rbox(.04,.5,.04,.008,post),x,.06,d+.38);
+ add(rbox(w+.18,.04,.46,.015,M(0x2f5d8a,.55)),w/2,.55,d+.22);
+ add(sph(.11,WHT,1,1,.35),w/2,.66,d+.02);add(rbox(.012,.075,.01,.003,M(0x1d1f24,.8)),w/2,.66,d+.065);add(rbox(.05,.012,.01,.003,M(0x1d1f24,.8)),w/2+.022,.66,d+.065)}
+const BST=[{w:1.8,d:1.05,h:15,rise:9,top:8,kind:'gable',wall:'#f3e3c0',roof:'#2f5d8a',tex:'clap',win:[3,1,4,0,6,.3],door:{col:'#8a3a2a'},chimney:true,x3:stationX3}];
+function buildBuildings(rot){return{station:BST.map(o=>bsprite(o,rot)),house:BH.map(o=>bsprite(o,rot)),shop:BS.map(o=>bsprite(o,rot)),apt:BA.map(o=>bsprite(o,rot)),tower:BT.map(o=>bsprite(o,rot))}}
 const buildings=buildBuildings(0);
