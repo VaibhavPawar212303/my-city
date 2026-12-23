@@ -57,7 +57,6 @@ const structuredData = {
       sameAs: [
         'https://www.instagram.com/thedappled_/',
         'https://github.com/VaibhavPawar212303',
-        'https://c-architech-compiler.vercel.app',
       ],
     },
     {

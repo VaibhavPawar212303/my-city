@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Layers, Zap } from 'lucide-react';
 import { StackFrame } from '../types/memory';
 
@@ -219,8 +219,8 @@ const renderHierarchy = (valueStr: string, baseAddr: string, theme: 'dark' | 'li
               <span className="text-[8px] opacity-20 font-mono hidden md:inline">:</span>
               <motion.span 
                 key={child.value}
-                initial={{ scale: 1.1, color: '#10b981' }}
-                animate={{ scale: 1, color: theme === 'dark' ? '#34d399cc' : '#059669' }}
+                initial={{ scale: 1.1, color: '#2e9e6e' }}
+                animate={{ scale: 1, color: theme === 'dark' ? '#34d399cc' : '#2a7d4f' }}
                 className={`text-[10px] font-black border-b border-dashed tabular-nums px-1 rounded transition-colors whitespace-nowrap ${
                 theme === 'dark' ? 'border-emerald-500/20' : 'border-emerald-600/30'
               }`}>

@@ -59,7 +59,7 @@ const guestRoutes: {
     {
         icon: Terminal,
         label: "Compiler",
-        href: "https://c-architech-compiler.vercel.app/?tab=compiler",
+        href: "/compiler?tab=compiler",
         requiresAuth: false,
         external: true,
     },

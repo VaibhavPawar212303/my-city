@@ -974,7 +974,7 @@ export function useCompiler(initialCode: string) {
                size,
                name: `heap_${address}`,
                type: 'struct',
-               color: '#10b981'
+               color: '#2e9e6e'
              }]);
              updateOrAddVariable(ptrName, address, 'pointer');
              logMessage(`MALLOC: Allocated ${size} bytes at ${address} on the HEAP.`);
@@ -1039,7 +1039,7 @@ export function useCompiler(initialCode: string) {
                     size,
                     name: `heap_${address}`,
                     type: 'struct',
-                    color: '#10b981'
+                    color: '#2e9e6e'
                   }]);
                   updateOrAddVariable(name, address, 'pointer');
                   logMessage(`MALLOC: Allocated ${size} bytes at ${address} on the HEAP.`);

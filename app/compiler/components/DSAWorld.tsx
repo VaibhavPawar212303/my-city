@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Building2, 
   Map as MapIcon, 
@@ -416,7 +416,7 @@ function BlueprintMap({ house, theme }: any) {
           <g className="text-[10px] opacity-60">
              <rect x="750" y="520" width="10" height="10" fill="currentColor" />
              <text x="770" y="528">STRUCT_LOAD_BEARING</text>
-             <circle cx="755" cy="545" r="5" fill="#3b82f6" />
+             <circle cx="755" cy="545" r="5" fill="#e8624a" />
              <text x="770" y="548">ACTIVE_COMPONENT</text>
           </g>
         </svg>

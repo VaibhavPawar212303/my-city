@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useRef } from 'react';
-import { motion } from 'motion/react';
+import { motion } from 'framer-motion';
 import { StackFrame, HeapObject } from '../types/memory';
 
 interface PointerOverlayProps {
@@ -64,7 +64,7 @@ const PointerOverlay = ({ stack, heap, globals, containerRef, theme = 'dark' }: 
           startY: srcRect.top + (srcRect.height / 2) - containerRect.top,
           endX: destRect.left - containerRect.left - 5, // 5px offset for arrowhead
           endY: destRect.top + (destRect.height / 2) - containerRect.top,
-          color: '#10b981' // emerald-500
+          color: '#2e9e6e' // emerald-500
         });
       }
     });
@@ -110,7 +110,7 @@ const PointerOverlay = ({ stack, heap, globals, containerRef, theme = 'dark' }: 
           refY="4"
           orient="auto"
         >
-          <path d="M 0 0 L 8 4 L 0 8 Z" fill="#10b981" />
+          <path d="M 0 0 L 8 4 L 0 8 Z" fill="#2e9e6e" />
         </marker>
         <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation="2" result="blur" />

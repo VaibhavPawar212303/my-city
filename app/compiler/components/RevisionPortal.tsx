@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { motion } from 'motion/react';
+import { motion } from 'framer-motion';
 import { Terminal, ChevronRight, Zap } from 'lucide-react';
 import revisionPrograms from '../data/revision-programs.json';
 

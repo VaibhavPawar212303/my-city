@@ -82,6 +82,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/testing/manual-testing/exploratory`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/code-lab`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/play`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/compiler`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/course`, changeFrequency: "weekly", priority: 0.8 },
   ];
 

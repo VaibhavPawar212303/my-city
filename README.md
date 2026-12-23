@@ -38,3 +38,7 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 ## Code Lab
 
 The C and Java game is served at `/code-lab` and `/play` from `public/`.
+
+## Compiler
+
+The C memory visualizer is at `/compiler` (`app/compiler`). Set `NEXT_PUBLIC_ENABLE_BETA_FEATURES=true` to show the World Space tab.

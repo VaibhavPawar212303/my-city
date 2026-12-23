@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { motion } from 'motion/react';
+import { motion } from 'framer-motion';
 import { Terminal, Database, Layers, Grid, Info, CheckCircle2, Keyboard } from 'lucide-react';
 import StackVisualizer from './StackVisualizer';
 import HeapVisualizer from './HeapVisualizer';

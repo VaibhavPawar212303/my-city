@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Terminal, Play, SkipForward, ArrowRight, Zap, AlertCircle } from 'lucide-react';
 
 interface CodeEditorProps {
@@ -248,7 +248,7 @@ const CodeEditor = ({
 
   return (
     <section className={`flex-1 flex flex-col overflow-hidden transition-colors border-r ${
-      theme === 'dark' ? 'bg-[#050505] border-white/5' : 'bg-slate-50 border-black/5'
+      theme === 'dark' ? 'bg-[#15161a] border-white/5' : 'bg-slate-50 border-black/5'
     }`}>
       {/* Tool Header */}
       <div className={`px-4 py-2 border-b flex justify-between items-center ${
@@ -301,7 +301,7 @@ const CodeEditor = ({
         <div 
           ref={gutterRef}
           className={`w-12 border-r flex flex-col pt-6 items-center flex-shrink-0 overflow-hidden select-none pointer-events-none z-20 ${
-            theme === 'dark' ? 'bg-[#0a0a0a] border-white/5' : 'bg-slate-100 border-black/5'
+            theme === 'dark' ? 'bg-[#1d1f24] border-white/5' : 'bg-slate-100 border-black/5'
           }`}
         >
           {code.split('\n').map((_, i) => {

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, Suspense } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { Play, RotateCcw, Pause, Terminal, ChevronLeft, ChevronRight, SkipBack, Link2, Check } from 'lucide-react';
 import TopNavigation from './components/TopNavigation';

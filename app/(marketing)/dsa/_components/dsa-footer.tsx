@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export const COMPILER_URL = "https://c-architech-compiler.vercel.app/?tab=compiler";
+export const COMPILER_URL = "/compiler?tab=compiler";
 
 export function DsaFooter() {
   return (

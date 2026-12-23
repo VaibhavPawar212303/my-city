@@ -99,7 +99,7 @@ export default function PointerArrows({ containerRef, deps }: PointerArrowsProps
       aria-hidden="true"
     >
       {arrows.map((a, i) => {
-        const color = a.freed ? '#ef4444' : '#9333ea';
+        const color = a.freed ? '#ef4444' : '#7a4ab0';
         const cx = (a.x1 + a.x2) / 2;
         return (
           <g key={i}>

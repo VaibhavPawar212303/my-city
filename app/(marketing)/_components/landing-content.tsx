@@ -884,7 +884,7 @@ export default function LandingContent({ stats, paths }: LandingContentProps) {
                 <li><Link href="/blogs" className="hover:text-white transition">Blogs</Link></li>
                 <li><Link href="/testing" className="hover:text-white transition">Testing</Link></li>
                 <li><Link href="/testing/leaderboard" className="hover:text-white transition">Leaderboard</Link></li>
-                <li><a href="https://c-architech-compiler.vercel.app/?tab=compiler" target="_blank" rel="noopener noreferrer" className="hover:text-white transition">Compiler</a></li>
+                <li><a href="/compiler?tab=compiler" target="_blank" rel="noopener noreferrer" className="hover:text-white transition">Compiler</a></li>
               </ul>
             </div>
             <div>

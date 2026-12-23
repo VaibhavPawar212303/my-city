@@ -22,7 +22,7 @@ const links = [
   { href: "/dsa", label: "DSA", icon: Binary },
   { href: "/code-lab", label: "Code Lab", icon: Gamepad2 },
   {
-    href: "https://c-architech-compiler.vercel.app/?tab=compiler",
+    href: "/compiler?tab=compiler",
     label: "Compiler",
     icon: Terminal,
     external: true,

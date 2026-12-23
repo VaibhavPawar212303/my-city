@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { 
   ArrowUp, 
   ArrowDown, 
@@ -175,8 +175,8 @@ export default function InteractiveStack({
     if (e.key === 'Enter') push();
   };
 
-  const bgColor = theme === 'dark' ? 'bg-[#050505]' : 'bg-slate-50';
-  const cardBg = theme === 'dark' ? 'bg-[#0a0a0a]' : 'bg-white';
+  const bgColor = theme === 'dark' ? 'bg-[#15161a]' : 'bg-slate-50';
+  const cardBg = theme === 'dark' ? 'bg-[#1d1f24]' : 'bg-white';
   const borderColor = theme === 'dark' ? 'border-white/10' : 'border-black/10';
   const textColor = theme === 'dark' ? 'text-white' : 'text-slate-900';
 

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Workflow, BookOpen, Zap, Network, Moon, Sun, Menu, X, ArrowLeft } from 'lucide-react';
 import Logo from './Logo';
 
@@ -16,7 +16,7 @@ interface TopNavigationProps {
 }
 
 // Main Thedappled site. Override with NEXT_PUBLIC_DAPPLED_URL for previews.
-const DAPPLED_URL = process.env.NEXT_PUBLIC_DAPPLED_URL || 'https://thedappled.com';
+const DAPPLED_URL = process.env.NEXT_PUBLIC_DAPPLED_URL || '/';
 
 // Static class maps (Tailwind can't see dynamically built class names).
 const ACTIVE_TEXT: Record<string, string> = {

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Database, Trash2 } from 'lucide-react';
 import { HeapObject } from '../types/memory';
 
@@ -39,7 +39,7 @@ const HeapVisualizer = ({ heap, freeHeap, theme = 'dark', finished = false }: He
                         ? (theme === 'dark' ? 'border-amber-600 bg-amber-950/40' : 'border-amber-400 bg-amber-50')
                         : theme === 'dark' ? 'bg-black/40 border-white/10' : 'bg-white border-black/10'
                   }`}
-                  style={{ borderLeft: `3px solid ${obj.freed ? '#94a3b8' : finished ? '#f59e0b' : obj.color}` }}
+                  style={{ borderLeft: `3px solid ${obj.freed ? '#94a3b8' : finished ? '#f2b134' : obj.color}` }}
                 >
                   <div className={`px-4 py-2 flex items-center justify-between border-b ${
                     theme === 'dark' ? 'border-white/5 bg-white/[0.02]' : 'border-black/5 bg-slate-50'
@@ -59,7 +59,7 @@ const HeapVisualizer = ({ heap, freeHeap, theme = 'dark', finished = false }: He
                   
                   <div className="p-3 md:p-4 space-y-3 md:space-y-4">
                     <div className={`p-2 md:p-3 rounded-lg min-h-[60px] ${
-                      theme === 'dark' ? 'bg-[#050505] border border-white/5 shadow-inner' : 'bg-slate-50 border border-black/5 shadow-inner'
+                      theme === 'dark' ? 'bg-[#15161a] border border-white/5 shadow-inner' : 'bg-slate-50 border border-black/5 shadow-inner'
                     }`}>
                       {obj.value && obj.value.startsWith('{') ? (
                         <div className="max-h-40 overflow-y-auto custom-scrollbar">
@@ -192,8 +192,8 @@ const renderHierarchy = (valueStr: string, baseAddr: string, theme: 'dark' | 'li
               <span className="text-[8px] opacity-20 font-mono hidden md:inline">:</span>
               <motion.span 
                 key={child.value}
-                initial={{ scale: 1.1, color: '#10b981' }}
-                animate={{ scale: 1, color: theme === 'dark' ? '#34d399cc' : '#059669' }}
+                initial={{ scale: 1.1, color: '#2e9e6e' }}
+                animate={{ scale: 1, color: theme === 'dark' ? '#34d399cc' : '#2a7d4f' }}
                 className={`text-[10px] font-black border-b border-dashed tabular-nums px-1 rounded transition-colors whitespace-nowrap ${
                 theme === 'dark' ? 'border-emerald-500/20' : 'border-emerald-600/30'
               }`}>

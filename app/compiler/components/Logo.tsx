@@ -28,8 +28,8 @@ export default function Logo({ theme = 'light', showText = true, className = '' 
         {/* Bottom bar */}
         <rect x="12" y="22" width="10" height="8" rx="2" fill="currentColor" />
         {/* Accent blocks (brand blue, fixed across themes) */}
-        <rect x="24" y="6" width="6" height="8" rx="2" fill="#3987e5" />
-        <rect x="24" y="18" width="6" height="8" rx="2" fill="#3987e5" />
+        <rect x="24" y="6" width="6" height="8" rx="2" fill="#e8624a" />
+        <rect x="24" y="18" width="6" height="8" rx="2" fill="#e8624a" />
       </svg>
       {showText && (
         <span className={`font-bold text-xl tracking-tight ${fg}`}>
