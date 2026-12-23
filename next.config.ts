@@ -1,6 +1,14 @@
 import type { NextConfig } from "next";
 
+// Without a Clerk key the build fails. This placeholder lets Code Lab deploy; sign-in
+// and the pages behind it stay broken until the real keys are set.
+const clerkPlaceholder = "pk_test_" + Buffer.from("missing.clerk.accounts.dev$").toString("base64");
+
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || clerkPlaceholder,
+  },
+
   images: {
     remotePatterns: [
       {

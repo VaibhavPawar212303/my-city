@@ -4,8 +4,8 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { tavily } from "@tavily/core";
 
 // Initialize Clients
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-const tvly = tavily({ apiKey: process.env.TAVILY_API_KEY! });
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "missing");
+const tvly = tavily({ apiKey: process.env.TAVILY_API_KEY || "missing" });
 
 // 🏆 MODEL PRIORITY
 // Added fallbacks to ensure uptime if 2.5 is region-locked or beta-gated
