@@ -42,13 +42,33 @@ function depthOf(o,boxes){const u=(o.sx-OX)/16,v=(o.sy-OY)/8,qx=o.q?o.q[0]:(u+v)
  for(let i=0;i<boxes.length;i++){const b=boxes[i],[x0,y0,x1,y1]=b.box;if(qx<x0-2.5||qx>x1+2.5||qy<y0-2.5||qy>y1+2.5)continue;
   if((qx>=x1&&qy>=y0)||(qy>=y1&&qx>=x0))lo=Math.max(lo,b.k+0.01);else if((qx<=x0&&qy<y1)||(qy<=y0&&qx<x1))hi=Math.min(hi,b.k-0.01)}
  return Math.max(lo,Math.min(hi,o.k))}
-// one peak per tile, a little wider than the tile so neighbours join into a range
-function hillDraw(c,x,y,l){const s=0.14,b=[P(x-s,y-s),P(x+1+s,y-s),P(x+1+s,y+1+s),P(x-s,y+1+s)],top=P(x+0.35+hash(x,y)*0.3,y+0.35+hash(y,x)*0.3,l*14);
- const up=(p,t)=>[Math.round(p[0]+(top[0]-p[0])*t),Math.round(p[1]+(top[1]-p[1])*t)];
- [0,1,2,3].map(k=>[b[k],b[(k+1)%4]]).sort((m,n)=>m[0][1]+m[1][1]-n[0][1]-n[1][1]).forEach(([p,q])=>{const lit=(p[0]+q[0])/2<top[0]?0:1;
-  fillPoly(c,[p,q,top],['#5f9a3c','#4a7c30'][lit]);
-  if(l>1)fillPoly(c,[up(p,0.4),up(q,0.4),top],['#a49884','#7a705f'][lit]);
-  if(l>2)fillPoly(c,[up(p,0.7),up(q,0.7),top],['#f4f8fc','#c9d6e4'][lit])})}
+// height of the range at a world point: every peak nearby adds a cone, so neighbours join into ridges
+function hillH(x,y){const cx=Math.floor(x),cy=Math.floor(y);let m=0,m2=0;
+ for(let j=cy-1;j<=cy+1;j++)for(let i=cx-1;i<=cx+1;i++){if(!inb(i,j)||!hills.has(I(i,j)))continue;
+  const d=Math.hypot(x-(i+0.3+hash(i,j)*0.4),y-(j+0.3+hash(j,i)*0.4)),v=hills.get(I(i,j))*15*Math.pow(Math.max(0,1-d/1.05),0.9);if(v>m){m2=m;m=v}else if(v>m2)m2=v}
+ return(m+m2*0.3)*(0.7+0.6*vnoise(x*2.6+3,y*2.6+7))}
+const mixC=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*Math.max(0,Math.min(1,t)));
+// one tile of the range, drawn once into its own sprite; the 0.25 margin overlaps neighbours with identical triangles
+function hillSprite(x,y){const S=0.25,V=(gx,gy)=>{const wx=gx*S+(hash(gx,gy+31)-0.5)*0.12,wy=gy*S+(hash(gy+17,gx)-0.5)*0.12,tx=Math.floor(gx*S),ty=Math.floor(gy*S),
+  open=[[0,0],[-1,0],[0,-1],[-1,-1]].every(d=>{const i=(gx%4?tx:tx+d[0]),j=(gy%4?ty:ty+d[1]);return verge(i,j)||(inb(i,j)&&hills.has(I(i,j)))}),h=open?hillH(wx,wy):0,q=RT(wx,wy);
+  return{q,h,p:[OX+(q[0]-q[1])*16,OY+(q[0]+q[1])*8-h]}};
+ const cells=[];for(let gy=y*4-1;gy<y*4+5;gy++)for(let gx=x*4-1;gx<x*4+5;gx++){const v=[V(gx,gy),V(gx+1,gy),V(gx+1,gy+1),V(gx,gy+1)];if(v.every(p=>p.h<0.6))continue;cells.push({v,gx,gy,d:v[0].q[0]+v[0].q[1]+v[2].q[0]+v[2].q[1]})}
+ if(!cells.length)return null;cells.sort((a,b)=>a.d-b.d);
+ const P2=cells.flatMap(o=>o.v.map(v=>v.p)),x0=Math.floor(Math.min(...P2.map(p=>p[0])))-12,y0=Math.floor(Math.min(...P2.map(p=>p[1])))-22,
+  cv=document.createElement('canvas');cv.width=(Math.ceil(Math.max(...P2.map(p=>p[0])))+12-x0)*K;cv.height=(Math.ceil(Math.max(...P2.map(p=>p[1])))+4-y0)*K;
+ const c=cv.getContext('2d');c.scale(K,K);c.translate(-x0,-y0);
+ const tri=(A,B,C,n)=>{const u=[B.q[0]-A.q[0],B.q[1]-A.q[1],(B.h-A.h)/16],w=[C.q[0]-A.q[0],C.q[1]-A.q[1],(C.h-A.h)/16];
+  let nx=u[1]*w[2]-u[2]*w[1],ny=u[2]*w[0]-u[0]*w[2],nz=u[0]*w[1]-u[1]*w[0];const len=Math.hypot(nx,ny,nz)||1;if(nz<0){nx=-nx;ny=-ny;nz=-nz}nx/=len;ny/=len;nz/=len;
+  const h=(A.h+B.h+C.h)/3,r=hash(n,n*7+3),steep=1-nz;
+  let col=mixC([99,176,66],[62,126,48],h/22);
+  col=mixC(col,[134,118,92],(h-17)/10+(steep-0.42)*2.2+(r-0.5)*0.5);
+  if(h+(r-0.5)*9>37)col=[236,242,248];
+  const l=Math.max(0.55,Math.min(1.22,0.45+0.75*(-0.55*nx+0.35*ny+0.76*nz)+(r-0.5)*0.1)),rgb='rgb('+col.map(v=>Math.min(255,Math.round(v*l))).join(',')+')';
+  c.beginPath();c.moveTo(A.p[0],A.p[1]);c.lineTo(B.p[0],B.p[1]);c.lineTo(C.p[0],C.p[1]);c.closePath();c.fillStyle=rgb;c.fill();c.strokeStyle=rgb;c.lineWidth=0.5;c.stroke()};
+ cells.forEach(o=>{const[A,B,C,D]=o.v,n=o.gx*97+o.gy;if(hash(o.gx,o.gy)<0.5){tri(A,B,C,n);tri(A,C,D,n+1)}else{tri(A,B,D,n);tri(B,C,D,n+1)}
+  const h=(A.h+B.h+C.h+D.h)/4,r=hash(o.gx+5,o.gy+9);
+  if(h>2&&h<22&&r<0.22){const t=TREES[r<0.15?'p':'g'],z=0.34+r,mx=(A.p[0]+C.p[0])/2,my=(A.p[1]+C.p[1])/2;c.drawImage(t.cv,mx-t.ax*z,my-t.ay*z,t.cv.width/K*z,t.cv.height/K*z)}});
+ return{cv,x0,y0}}
 function rebuildObjs(){
  const o=[];const pushImg=(k,x,y,s)=>{const a=P(x,y);o.push({k,sx:a[0],sy:a[1],im:s.cv,ax:s.ax,ay:s.ay})};
  const pushBig=(cx,cy,s,w,d,dk)=>{const q=RT(cx,cy),r=ROT%2,hw=(s.centered?s.w:r?d:w)/2,hd=(s.centered?s.d:r?w:d)/2;o.push({box:[q[0]-hw,q[1]-hd,q[0]+hw,q[1]+hd],k:q[0]+q[1]+dk,sx:s.centered?Math.round(OX+(q[0]-q[1])*16):Math.round(OX+(q[0]-q[1])*16-(w-d)*8),sy:s.centered?Math.round(OY+(q[0]+q[1])*8):Math.round(OY+(q[0]+q[1])*8-(w+d)*4),im:s.cv,ax:s.ax,ay:s.ay})};
@@ -68,7 +88,7 @@ function rebuildObjs(){
    nb.forEach(q=>{const ddx=q[0]-X,ddy=q[1]-Y;for(const h of[8,4]){line(c,[X,Y-h],[X+ddx,Y-h+ddy],'#c79a5c');line(c,[X,Y-h+1],[X+ddx,Y-h+1+ddy],'#8d6a3a')}});
    c.fillStyle='#b58b52';c.fillRect(X-1,Y-10,3,10);c.fillStyle='#8d6a3a';c.fillRect(X+1,Y-10,1,10);c.fillStyle='#e0b878';c.fillRect(X-1,Y-11,3,1)}})});
  boats.forEach(i=>{const x=i%N,y=(i/N)|0,a=P(x+0.5,y+0.5);o.push({k:DP(x+0.5,y+0.5)+0.1,sx:a[0],sy:a[1],fn:(c,t,a)=>boatDraw(c,t,a,i)})});
- hills.forEach((l,i)=>{const x=i%N,y=(i/N)|0,q=RT(x+0.5,y+0.5),a=P(x+0.5,y+0.5);o.push({box:[q[0]-0.5,q[1]-0.5,q[0]+0.5,q[1]+0.5],k:q[0]+q[1]+0.3,sx:a[0],sy:a[1],fn:c=>hillDraw(c,x,y,l)})});
+ hills.forEach((l,i)=>{const x=i%N,y=(i/N)|0,q=RT(x+0.5,y+0.5),a=P(x+0.5,y+0.5),m=hillSprite(x,y);if(m)o.push({box:[q[0]-0.5,q[1]-0.5,q[0]+0.5,q[1]+0.5],k:q[0]+q[1]+0.3,sx:a[0],sy:a[1],im:m.cv,ax:a[0]-m.x0,ay:a[1]-m.y0})});
  siteStatic(o,pushBig);
  blds.forEach(b=>{const s=BSET[b.t][b.v];pushBig(b.x+1,b.y+1,s,s.w,s.d,1.8)});
  trees.forEach((k,i)=>{const x=i%N,y=(i/N)|0,tx=x+0.25+hash(x,y)*0.5,ty=y+0.25+hash(y,x)*0.5;pushImg(DP(tx,ty)+0.4,tx,ty,TREES[k])});
