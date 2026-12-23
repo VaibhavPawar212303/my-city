@@ -1,5 +1,5 @@
 const variantOf=(t,x,y)=>{const n=BSET[t].length;return Math.floor(hash(x+3,y+5)*n)%n};
-function tryPlace(t,x,y){for(let j=0;j<2;j++)for(let k=0;k<2;k++)if(!free(x+k,y+j))return false;
+function tryPlace(t,x,y){if(!fitsBld(x,y))return false;
  for(let j=0;j<2;j++)for(let k=0;k<2;k++)trees.delete(I(x+k,y+j));blds.push({t,x,y,v:variantOf(t,x,y)});rebuildOcc();return true}
 function genStart(){
  terr.fill(0);road.fill(0);trees=new Map();blds=[];fences=new Set();boats=new Set();seed=101;
@@ -8,7 +8,7 @@ function genStart(){
  for(let y=PY0;y<=PY1;y++)for(let x=PX0;x<=PX1;x++)terr[I(x,y)]=2;
  road[I(12,13)]=1;for(let x=3;x<=29;x++)road[I(x,14)]=1;
  rebuildOcc();
- [['house',3,12],['house',5,12],['shop',7,12],['house',15,12],['house',17,12],['house',3,15],['apt',5,15],['house',8,15],['shop',10,15],['house',13,15],['tower',16,15],['house',28,12],['house',28,15]].forEach(b=>tryPlace(b[0],b[1],b[2]));
+ [['house',1,11],['house',8,11],['house',19,11],['house',30,11],['house',28,11],['house',1,16],['house',3,16],['apt',5,16],['house',8,16],['shop',10,16],['house',13,16],['tower',33,16],['house',31,16]].forEach(b=>tryPlace(b[0],b[1],b[2]));
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!free(x,y))continue;const n=vnoise(x*0.22+9,y*0.22);const pr=0.06+(n>0.6?0.36:0);if(hash(x*3+1,y*5+2)<pr){const r=hash(x+50,y+70),k=vnoise(x*0.3,y*0.3+40)>0.62?(r<0.6?'y':'o'):(r<0.78?'g':r<0.92?'y':'o');trees.set(I(x,y),hash(x+7,y+11)<0.2?'p':hash(x+13,y+5)<0.35&&k==='g'?'w':k)}}
 }
 // ---------- save / undo ----------
