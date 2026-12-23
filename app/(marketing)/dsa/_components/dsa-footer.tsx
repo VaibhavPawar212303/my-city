@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export const COMPILER_URL = "/compiler?tab=compiler";
 
-export function DsaFooter() {
+export function DsaFooter({ active = "dsa" }: { active?: "dsa" | "code-lab" }) {
   return (
     <footer data-marketing-only className="bg-slate-900 text-slate-400">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 md:grid-cols-2 md:px-8">
@@ -17,7 +17,8 @@ export function DsaFooter() {
             <li><Link href="/books" className="transition hover:text-white">Books</Link></li>
             <li><Link href="/blogs" className="transition hover:text-white">Blogs</Link></li>
             <li><Link href="/testing" className="transition hover:text-white">Testing</Link></li>
-            <li><Link href="/dsa" className="text-blue-300 transition hover:text-white">DSA</Link></li>
+            <li><Link href="/dsa" className={`transition hover:text-white ${active === "dsa" ? "text-blue-300" : ""}`}>DSA</Link></li>
+            <li><a href="/code-lab" className={`transition hover:text-white ${active === "code-lab" ? "text-blue-300" : ""}`}>Code Lab</a></li>
             <li><a href={COMPILER_URL} target="_blank" rel="noopener noreferrer" className="transition hover:text-white">Compiler</a></li>
           </ul>
         </div>

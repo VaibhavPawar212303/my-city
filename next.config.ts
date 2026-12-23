@@ -24,7 +24,6 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       { source: "/play", destination: "/play/index.html" },
-      { source: "/code-lab", destination: "/code-lab/index.html" },
     ];
   },
 
