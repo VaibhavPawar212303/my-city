@@ -2,7 +2,7 @@ const variantOf=(t,x,y)=>{const n=BSET[t].length;return Math.floor(hash(x+3,y+5)
 function tryPlace(t,x,y){if(!fitsBld(x,y))return false;
  for(let j=0;j<2;j++)for(let k=0;k<2;k++)trees.delete(I(x+k,y+j));blds.push({t,x,y,v:variantOf(t,x,y)});rebuildOcc();return true}
 function genStart(){
- hills=new Map();terr.fill(0);road.fill(0);trees=new Map();blds=[];fences=new Set();boats=new Set();seed=101;
+ hills=new Map();rail=new Set();terr.fill(0);road.fill(0);trees=new Map();blds=[];fences=new Set();boats=new Set();seed=101;
  for(let y=0;y<N;y++){const cx=18+5*Math.sin(y*0.19)+2*Math.sin(y*0.53+1),l=Math.round(cx-1.6-rnd()*1.4),r=Math.round(cx+1.4+rnd()*1.6);for(let x=l;x<=r;x++)if(inb(x,y))terr[I(x,y)]=1}
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const dx=(x-6)/4.6,dy=(y-26)/3.3;if(dx*dx+dy*dy<1+(hash(x,y)-0.5)*0.6)terr[I(x,y)]=1}
  for(let y=PY0;y<=PY1;y++)for(let x=PX0;x<=PX1;x++)terr[I(x,y)]=2;
@@ -14,8 +14,8 @@ function genStart(){
 }
 // ---------- save / undo ----------
 let undo=[];
-const ser=()=>JSON.stringify({v:1,t:Array.from(terr).join(''),r:Array.from(road).join(''),tr:Array.from(trees.entries()),b:blds,f:Array.from(fences),bo:Array.from(boats),m:Array.from(hills)});
-function load(s){try{const o=JSON.parse(s);if(!o||o.v!==1||o.t.length!==N*N)return false;terr=Uint8Array.from(o.t.split('').map(Number));road=Uint8Array.from(o.r.split('').map(Number));trees=new Map(o.tr);blds=o.b;fences=new Set(o.f||[]);boats=new Set(o.bo||[]);hills=new Map(o.m||[]);rebuildOcc();return true}catch(e){return false}}
+const ser=()=>JSON.stringify({v:1,t:Array.from(terr).join(''),r:Array.from(road).join(''),tr:Array.from(trees.entries()),b:blds,f:Array.from(fences),bo:Array.from(boats),m:Array.from(hills),rl:Array.from(rail)});
+function load(s){try{const o=JSON.parse(s);if(!o||o.v!==1||o.t.length!==N*N)return false;terr=Uint8Array.from(o.t.split('').map(Number));road=Uint8Array.from(o.r.split('').map(Number));trees=new Map(o.tr);blds=o.b;fences=new Set(o.f||[]);boats=new Set(o.bo||[]);hills=new Map(o.m||[]);rail=new Set(o.rl||[]);rebuildOcc();return true}catch(e){return false}}
 let saveT=0;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,ser())}catch(e){}},300)}
 // ---------- ground bake ----------
 let groundCv=null,gctx=null,waterList=[],dirtyG=true,dirtyO=true;

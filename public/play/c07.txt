@@ -13,6 +13,7 @@
     const a=[Math.round(e[0][0]+(cc[0]-e[0][0])*0.14),Math.round(e[0][1]+(cc[1]-e[0][1])*0.14)],b=[Math.round(e[1][0]+(cc[0]-e[1][0])*0.14),Math.round(e[1][1]+(cc[1]-e[1][1])*0.14)];line(c,a,b,FOAM)})}
  }
  widenRoads(c);
+ drawRails(c);
  drawSiteGround(c);
  seed=5;sparkles=[];waterList.forEach(w=>{for(let k=0;k<2;k++)sparkles.push([w[0]+0.15+rnd()*0.7,w[1]+0.15+rnd()*0.7,rnd()*3])});
  dirtyG=false}
@@ -28,6 +29,22 @@ function widenRoads(c){const M=[];
  pass(0.55,'#c2ab85');pass(0.3,CURB);pass(0.25,ROAD);
  // lane lines again, the spill paints over the outer ones
  M.forEach(([x,y])=>roadMarks(c,x,y))}
+// ballast, then sleepers, then rails, so joints between tiles stay clean
+function drawRails(c){const paths=[];
+ rail.forEach(i=>{const x=i%N,y=(i/N)|0,D=T4.filter(d=>railAt(x+d[0],y+d[1])),mid=d=>[0.5+d[0]*0.5,0.5+d[1]*0.5],has=(a,b)=>D.some(d=>d[0]===a&&d[1]===b),list=[];
+  const hx=has(1,0)&&has(-1,0),hy=has(0,1)&&has(0,-1);if(hx)list.push([mid([-1,0]),mid([1,0])]);if(hy)list.push([mid([0,-1]),mid([0,1])]);
+  const rest=D.filter(d=>d[0]?!hx:!hy);
+  if(!D.length)list.push([[0,0.5],[1,0.5]]);else if(D.length===1)list.push([mid(D[0]),[0.5-D[0][0]*0.3,0.5-D[0][1]*0.3]]);
+  else rest.forEach(a=>{const b=D.find(d=>d[0]*a[0]+d[1]*a[1]===0);if(!b||(rest.length===2&&a!==rest[0]))return;const A=mid(a),B=mid(b),pt=[];
+   for(let k=0;k<=8;k++){const t=k/8,u=1-t;pt.push([u*u*A[0]+2*u*t*0.5+t*t*B[0],u*u*A[1]+2*u*t*0.5+t*t*B[1]])}list.push(pt)});
+  if(terr[i]===1&&!road[i])fillPoly(c,[P(x+0.15,y+0.15),P(x+0.85,y+0.15),P(x+0.85,y+0.85),P(x+0.15,y+0.85)],PLK2);
+  list.forEach(p=>paths.push({x,y,p,i}))});
+ const stroke=(pts,col,w)=>{c.beginPath();pts.forEach((q,k)=>{const s=P(q[0],q[1]);k?c.lineTo(s[0],s[1]):c.moveTo(s[0],s[1])});c.strokeStyle=col;c.lineWidth=w;c.lineCap='butt';c.lineJoin='round';c.stroke()};
+ const walk=(o,fn)=>{const out=[];for(let k=0;k<o.p.length-1;k++){const a=o.p[k],b=o.p[k+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/L,ny=(b[0]-a[0])/L,n=Math.max(1,Math.round(L/0.2));
+   for(let j=0;j<n;j++){const f=(j+0.5)/n;fn(o.x+a[0]+(b[0]-a[0])*f,o.y+a[1]+(b[1]-a[1])*f,nx,ny)}}};
+ paths.forEach(o=>{if(!road[o.i])stroke(o.p.map(q=>[o.x+q[0],o.y+q[1]]),terr[o.i]===1?PLK:'#a7a39a',8)});
+ paths.forEach(o=>walk(o,(x,y,nx,ny)=>stroke([[x-nx*0.2,y-ny*0.2],[x+nx*0.2,y+ny*0.2]],'#6b4a2b',1.4)));
+ paths.forEach(o=>[-0.11,0.11].forEach(s=>stroke(o.p.map((q,k)=>{const a=o.p[Math.max(0,k-1)],b=o.p[Math.min(o.p.length-1,k+1)],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[o.x+q[0]-(b[1]-a[1])/L*s,o.y+q[1]+(b[0]-a[0])/L*s]}),'#3a3f4a',1)))}
 function drawSiteGround(c){
  // excavated pit with a stepped rim, plus tyre tracks along the truck loop
  const ring=(rx,ry,col,dz)=>{const pts=[];for(let k=0;k<28;k++){const a=k/28*6.2832;pts.push(P(PIT.x+Math.cos(a)*rx,PIT.y+Math.sin(a)*ry,dz||0))}fillPoly(c,pts,col)};
@@ -77,7 +94,7 @@ function rebuildObjs(){
   c.fillStyle='#d9d1b8';c.fillRect(a[0]-1,a[1]-12,3,12);ell(c,a[0],a[1]-12,5,2,'#d9d1b8');ell(c,a[0],a[1]-12,3,1,'#7cc8f2');
   const ph=(t/160)|0;c.fillStyle='#e8f8ff';for(let k=0;k<5;k++){const u=((ph+k)%5)/5;c.fillRect(a[0]-1+Math.round(Math.sin(k*1.3)*3*u),a[1]-14-Math.round((1-Math.abs(u-0.5)*2)*7)+Math.round(u*5),1,1)}}});
  [[10.2,8.2],[13.8,8.2],[10.2,12.6],[13.8,12.6]].forEach(l=>{const a=P(l[0],l[1]);o.push({k:DP(l[0],l[1])+0.1,sx:a[0],sy:a[1],fn:(c,t,a)=>{c.fillStyle='#3a3f4a';c.fillRect(a[0],a[1]-20,2,20);ell(c,a[0]+1,a[1]-22,3,3,'#ffd978');c.fillStyle='#fff0b0';c.fillRect(a[0],a[1]-23,1,1)}})});
- for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=I(x,y);if(terr[i]!==0||road[i]||occ[i]||trees.has(i)||fences.has(i)||hills.has(i)||(x+y)%4!==0)continue;
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=I(x,y);if(terr[i]!==0||road[i]||occ[i]||trees.has(i)||fences.has(i)||hills.has(i)||rail.has(i)||(x+y)%4!==0)continue;
   const d=[[0,-1],[1,0],[0,1],[-1,0]].find(d=>roadAt(x+d[0],y+d[1]));if(!d)continue;
   const lx=x+0.5+d[0]*0.02,ly=y+0.5+d[1]*0.02,a=P(lx,ly),rv=RV(d[0],d[1]),ex=(rv[0]-rv[1])*5,ey=Math.round((rv[0]+rv[1])*2.5);
   o.push({k:DP(lx,ly)+0.45,sx:a[0],sy:a[1],fn:(c,t,a)=>{ell(c,a[0],a[1]+1,3,1,'#5a5f69');c.fillStyle='#737a87';c.fillRect(a[0],a[1]-26,2,26);c.fillStyle='#8b93a0';c.fillRect(a[0],a[1]-26,1,26);

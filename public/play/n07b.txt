@@ -2,6 +2,7 @@
   a.dx=d[0];a.dy=d[1]}}
 function agPos(a,L){return[a.x+0.5+a.dx*a.p-a.dy*L,a.y+0.5+a.dy*a.p+a.dx*L]}
 function carDt(a,dt){if(!a.dx&&!a.dy)return dt;if(a.wt>1.6&&a.wt<2.6){a.wt+=dt;return dt}if(a.wt>=2.6)a.wt=0;
+ const nx=a.x+a.dx,ny=a.y+a.dy;if(a.p<0.2&&railAt(nx,ny)&&!railAt(a.x,a.y)&&trains.some(t=>t.cars.some(q=>Math.hypot(q.x-nx-0.5,q.y-ny-0.5)<1.6)))return 0;
  let f=1;const P0=agPos(a,0.34);
  const all=cars.concat(bikers);for(let k=0;k<all.length;k++){const b=all[k];if(b===a||b.dead||(!b.dx&&!b.dy))continue;const Q=agPos(b,0.34),dx=Q[0]-P0[0],dy=Q[1]-P0[1],al=dx*a.dx+dy*a.dy,lat=-dx*a.dy+dy*a.dx;
   if(b.dx===a.dx&&b.dy===a.dy){if(al>0&&al<1.7&&Math.abs(lat)<0.3)f=Math.min(f,al<1.1?0:0.5)}
@@ -10,7 +11,32 @@ function carDt(a,dt){if(!a.dx&&!a.dy)return dt;if(a.wt>1.6&&a.wt<2.6){a.wt+=dt;r
 function lineDt(a,dt,list,L,gap){if(!a.dx&&!a.dy)return dt;let f=1;const P0=agPos(a,L);
  for(let k=0;k<list.length;k++){const b=list[k];if(b===a||b.dead||b.dx!==a.dx||b.dy!==a.dy)continue;const Q=agPos(b,L),dx=Q[0]-P0[0],dy=Q[1]-P0[1],al=dx*a.dx+dy*a.dy,lat=-dx*a.dy+dy*a.dx;if(al>0&&al<gap&&Math.abs(lat)<0.22)f=Math.min(f,al<gap*0.6?0:0.5)}
  return dt*f}
-function syncAgents(){let rc=0;for(let i=0;i<N*N;i++)rc+=road[i];
+let trains=[];const TLEN=1.5,T4=[[1,0],[-1,0],[0,1],[0,-1]];
+const railAt=(x,y)=>inb(x,y)&&rail.has(I(x,y));
+// one train for each separate line of 4+ tiles, at most 3
+function syncTrains(){trains=trains.filter(t=>t.pts.every(p=>railAt(p[0],p[1])));const seen=new Set();let n=0;
+ for(const s of rail){if(seen.has(s))continue;const comp=[s];seen.add(s);for(let k=0;k<comp.length;k++){const x=comp[k]%N,y=(comp[k]/N)|0;T4.forEach(d=>{if(!railAt(x+d[0],y+d[1]))return;const j=I(x+d[0],y+d[1]);if(!seen.has(j)){seen.add(j);comp.push(j)}})}
+  if(comp.length<4||n>=3)continue;n++;const set=new Set(comp);if(trains.some(t=>set.has(I(t.pts[0][0],t.pts[0][1]))))continue;
+  const nb=i=>T4.map(d=>[i%N+d[0],((i/N)|0)+d[1]]).filter(p=>railAt(p[0],p[1])),a=comp.reduce((m,i)=>nb(i).length<nb(m).length?i:m,comp[0]);
+  trains.push({pts:[[a%N,(a/N)|0],nb(a)[0]],d:0,wait:0,stop:-1,cars:[]})}
+ trains.length=Math.min(trains.length,3)}
+function trainAt(t,s){s=Math.max(0,s);const i=Math.min(t.pts.length-2,Math.floor(s)),a=t.pts[i],b=t.pts[i+1],f=s-i;return{x:a[0]+0.5+(b[0]-a[0])*f,y:a[1]+0.5+(b[1]-a[1])*f,dx:b[0]-a[0],dy:b[1]-a[1]}}
+function stepTrain(t,dt){if(t.wait>0)t.wait-=dt;else t.d+=1.7*dt;
+ let g=0;while(t.d>t.pts.length-1&&g++<4){const n=t.pts.length,[x,y]=t.pts[n-1],[px,py]=t.pts[n-2],key=I(x,y);
+  if(t.stop!==key&&near(x,y,occ)&&[-1,0,1].some(j=>[-1,0,1].some(k=>inb(x+k,y+j)&&occ[I(x+k,y+j)]&&blds[occ[I(x+k,y+j)]-1].t==='station'))){t.stop=key;t.wait=2.5;t.d=n-1;break}
+  const D=T4.filter(d=>railAt(x+d[0],y+d[1])&&!(x+d[0]===px&&y+d[1]===py));
+  if(!D.length){t.pts.reverse();t.d=Math.min(TLEN,n-1);t.pts.length=Math.ceil(t.d)+1;t.wait=1;break}
+  const st=D.find(d=>d[0]===x-px&&d[1]===y-py),d=st&&Math.random()<0.75?st:D[(Math.random()*D.length)|0];t.pts.push([x+d[0],y+d[1]])}
+ while(t.pts.length>6&&t.d>4){t.pts.shift();t.d--}
+ t.cars=[0,1,2].map(k=>trainAt(t,t.d-k*0.72))}
+function trainDraw(c,X,Y,v,engine){const along=v[0]!==0,w=along?0.62:0.3,h=along?0.3:0.62,dir=along?v[0]:v[1],
+  box=(f,len,wd,z,hz,L,R,T)=>{const bw=along?len:wd,bh=along?wd:len,ox=along?f*dir:0,oy=along?0:f*dir;isoBox(c,ox-bw/2,oy-bh/2,bw,bh,z,hz,L,R,T)};
+ c.save();c.translate(X,Y);box(0,0.6,0.26,1,3,'#2a2d34','#1a1c21','#3a3e48');
+ if(engine){const parts=[[0.1,()=>box(0.1,0.4,0.24,4,6,'#d9483a','#a8332a','#e8624a')],[-0.19,()=>box(-0.19,0.22,0.3,4,11,'#d9483a','#a8332a','#3a3f4a')]];
+  if(dir<0)parts.reverse();parts.forEach(p=>p[1]());box(0.22,0.08,0.08,10,4,'#3a3f4a','#2a2e36','#555b68')}
+ else{box(0,0.62,0.3,4,4,'#3f86d6','#2e6aae','#3f86d6');box(0,0.62,0.3,8,3,'#cfe9f5','#8fc3de','#cfe9f5');box(0,0.64,0.32,11,2,'#eef1f4','#c5ccd4','#dfe5ea')}
+ c.restore()}
+function syncAgents(){syncTrains();let rc=0;for(let i=0;i<N*N;i++)rc+=road[i];
  const wantC=Math.min(10,Math.floor(rc/5)),wantF=Math.min(10,Math.floor(blds.length*0.8)),wantB=Math.min(4,Math.floor(rc/10));
  cars=cars.filter(a=>!a.dead&&roadAt(a.x,a.y));folks=folks.filter(a=>!a.dead&&roadAt(a.x,a.y));bikers=bikers.filter(a=>!a.dead&&roadAt(a.x,a.y));
  while(cars.length<wantC){const a=newAgent('car');if(!a)break;cars.push(a)}while(cars.length>wantC)cars.pop();
@@ -33,16 +59,19 @@ const TOOLS=[
  {id:'land',label:'Land',key:'9',hint:'Land: click or drag to fill water or sand back in with grass.'},
  {id:'beach',label:'Sand',key:'s',hint:'Sand: click empty grass next to water to place a patch of beach.'},
  {id:'hill',label:'Mountain',key:'h',hint:'Mountain: click empty grass to raise a mountain, click it again to make it taller (4 levels). Remove lowers it one level.'},
+ {id:'rail',label:'Rail',key:'r',hint:'Rail: click or drag to lay track. It can cross roads and water. A train runs on any line of 4 tiles or more.'},
+ {id:'station',label:'Station',key:'t',hint:'Station: click empty grass (2 x 2 tiles). Put it beside the track and the train stops there.'},
  {id:'bull',label:'Remove',key:'0',hint:'Remove: click or drag to remove a building, road, bridge, tree, fence, boat or sand. Tip: press X or Delete while pointing at anything to remove it with any tool. Use Land to fill in water.'}];
 let tool='pan',hover=null,stroking=false,changed=false,lastTile=-1,snap=null,held=null,pickSnap=null,pickedPress=false;
 function applyAt(x,y){if(!inb(x,y))return;const i=I(x,y);let ch=false;
  if(tool==='road'){if(terr[i]!==2&&!near(x,y,occ)&&!road[i]&&!hills.has(i)){road[i]=1;trees.delete(i);fences.delete(i);boats.delete(i);ch=true}}
  else if(tool==='bridge'){if(bridgeOk(x,y)&&!road[i]){road[i]=1;boats.delete(i);trees.delete(i);fences.delete(i);ch=true}}
- else if(tool==='boat'){if(terr[i]===1&&!road[i]&&!boats.has(i)){boats.add(i);ch=true}}
+ else if(tool==='boat'){if(terr[i]===1&&!road[i]&&!rail.has(i)&&!boats.has(i)){boats.add(i);ch=true}}
  else if(tool==='fence'){if(free(x,y)&&!trees.has(i)){fences.add(i);ch=true}}
- else if(tool==='house'||tool==='shop'||tool==='apt'||tool==='tower'){if(tryPlace(tool,x,y))ch=true}
+ else if(tool==='rail'){if(canRail(x,y)){rail.add(i);trees.delete(i);fences.delete(i);boats.delete(i);ch=true}}
+ else if(tool==='station'||tool==='house'||tool==='shop'||tool==='apt'||tool==='tower'){if(tryPlace(tool,x,y))ch=true}
  else if(tool==='tree'){if(free(x,y)&&!trees.has(i)){trees.set(i,['g','g','w','w','p','y','o'][(Math.random()*7)|0]);ch=true}}
- else if(tool==='water'){if(terr[i]===0&&!road[i]&&!occ[i]&&!hills.has(i)){terr[i]=1;trees.delete(i);fences.delete(i);ch=true}}
+ else if(tool==='water'){if(terr[i]===0&&!road[i]&&!occ[i]&&!hills.has(i)&&!rail.has(i)){terr[i]=1;trees.delete(i);fences.delete(i);ch=true}}
  else if(tool==='land'){if(terr[i]===1||terr[i]===3){terr[i]=0;boats.delete(i);ch=true}}
  else if(tool==='beach'){if(free(x,y)&&hasWaterNb(x,y)){terr[i]=3;trees.delete(i);ch=true}}
  else if(tool==='hill'){if(canHill(x,y)){hills.set(i,(hills.get(i)||0)+1);trees.delete(i);ch=true}}
@@ -50,26 +79,28 @@ function applyAt(x,y){if(!inb(x,y))return;const i=I(x,y);let ch=false;
   if(!held){if(occ[i]){const b=blds[occ[i]-1];held={t:b.t,v:b.v,ox:b.x,oy:b.y};pickSnap=snap;blds.splice(occ[i]-1,1);rebuildOcc();pickedPress=true;dirtyG=dirtyO=true;stats()}
    else if(trees.has(i)){held={t:'tree',k:trees.get(i),ox:x,oy:y};pickSnap=snap;trees.delete(i);pickedPress=true;dirtyG=dirtyO=true;stats()}}
   else if(canAt(x,y)){placeHeld(x,y);snap=pickSnap;ch=true}}
- else if(tool==='bull'){if(occ[i]){blds.splice(occ[i]-1,1);rebuildOcc();ch=true}else if(road[i]){road[i]=0;ch=true}else if(trees.has(i)){trees.delete(i);ch=true}else if(fences.has(i)){fences.delete(i);ch=true}else if(boats.has(i)){boats.delete(i);ch=true}else if(hills.has(i)){const l=hills.get(i)-1;if(l)hills.set(i,l);else hills.delete(i);ch=true}}
+ else if(tool==='bull'){if(occ[i]){blds.splice(occ[i]-1,1);rebuildOcc();ch=true}else if(rail.has(i)){rail.delete(i);ch=true}else if(road[i]){road[i]=0;ch=true}else if(trees.has(i)){trees.delete(i);ch=true}else if(fences.has(i)){fences.delete(i);ch=true}else if(boats.has(i)){boats.delete(i);ch=true}else if(hills.has(i)){const l=hills.get(i)-1;if(l)hills.set(i,l);else hills.delete(i);ch=true}}
  if(ch){changed=true;dirtyG=true;dirtyO=true;stats()}}
 function placeHeld(x,y){if(held.t==='tree'){trees.set(I(x,y),held.k);held=null;return}for(let j=0;j<2;j++)for(let k=0;k<2;k++)trees.delete(I(x+k,y+j));blds.push({t:held.t,x,y,v:held.v});held=null;rebuildOcc()}
 function cancelHeld(){if(!held)return;if(held.t==='tree'){trees.set(I(held.ox,held.oy),held.k);held=null;dirtyG=dirtyO=true;stats();return}blds.push({t:held.t,x:held.ox,y:held.oy,v:held.v});held=null;rebuildOcc();dirtyG=dirtyO=true;stats()}
-function canHill(x,y){const i=I(x,y);return hills.has(i)?hills.get(i)<4:terr[i]===0&&!road[i]&&!occ[i]&&!fences.has(i)}
+function canHill(x,y){const i=I(x,y);return hills.has(i)?hills.get(i)<4:terr[i]===0&&!road[i]&&!occ[i]&&!fences.has(i)&&!rail.has(i)}
+function canRail(x,y){const i=I(x,y);return !rail.has(i)&&terr[i]!==2&&!occ[i]&&!hills.has(i)}
 function bridgeOk(x,y){const i=I(x,y);if(road[i])return true;if(terr[i]===1)return true;if(terr[i]!==0||occ[i]||hills.has(i))return false;return[[1,0],[-1,0],[0,1],[0,-1]].some(d=>inb(x+d[0],y+d[1])&&(terr[I(x+d[0],y+d[1])]===1||road[I(x+d[0],y+d[1])]))}
 function hasWaterNb(x,y){return[[1,0],[-1,0],[0,1],[0,-1]].some(d=>inb(x+d[0],y+d[1])&&terr[I(x+d[0],y+d[1])]===1)}
 function canAt(x,y){if(!inb(x,y))return false;const i=I(x,y);
  if(tool==='move'){if(!held)return !!occ[i]||trees.has(i);if(held.t==='tree')return free(x,y)&&!trees.has(i);return fitsBld(x,y)}
  if(tool==='road')return terr[i]!==2&&!near(x,y,occ)&&!hills.has(i);
  if(tool==='bridge')return bridgeOk(x,y);
- if(tool==='boat')return terr[i]===1&&!road[i]&&!boats.has(i);
+ if(tool==='rail')return canRail(x,y);
+ if(tool==='boat')return terr[i]===1&&!road[i]&&!rail.has(i)&&!boats.has(i);
  if(tool==='fence')return free(x,y)&&!trees.has(i);
  if(FP[tool]===2)return fitsBld(x,y);
  if(tool==='tree')return free(x,y)&&!trees.has(i);
- if(tool==='water')return terr[i]===0&&!road[i]&&!occ[i]&&!hills.has(i);
+ if(tool==='water')return terr[i]===0&&!road[i]&&!occ[i]&&!hills.has(i)&&!rail.has(i);
  if(tool==='hill')return canHill(x,y);
  if(tool==='land')return terr[i]===1||terr[i]===3;
  if(tool==='beach')return free(x,y)&&hasWaterNb(x,y);
- if(tool==='bull')return !!(occ[i]||road[i]||trees.has(i)||fences.has(i)||boats.has(i)||hills.has(i)||terr[i]===3);
+ if(tool==='bull')return !!(occ[i]||road[i]||trees.has(i)||fences.has(i)||boats.has(i)||hills.has(i)||rail.has(i)||terr[i]===3);
  return false}
 // ---------- view ----------
 let ctx=null,raf=0,root=null,camX=0,camY=0,lastT=0,keys={},sparkles=[],panning=null,downAt=null,bankHover=false,lastFlag='';

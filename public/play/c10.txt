@@ -1,7 +1,7 @@
 root.innerHTML='<div class="cbox"><div class="chead"><b>City of Code</b><small>Build your city. Solve problems with your code.</small><button id="cityX">Close</button></div><div class="cwrap"><div class="cin"><canvas id="citycv" width="'+VW*K+'" height="'+VH*K+'"></canvas><div class="chud"><b>Code City</b><span id="cityHud"></span></div><div class="cstat" id="cityStat"></div><div class="cty-flag" id="cityFlag">Start here ▼</div><div id="cityBank"></div><div class="cpanel" id="cityPanel"></div><div class="cview" id="cityView"><button data-v="rl" title="Rotate left (Q)">↶</button><button data-v="rr" title="Rotate right (E)">↷</button><button data-v="zi" title="Zoom in (+)">+</button><button data-v="zo" title="Zoom out (-)">−</button></div></div></div><div class="ctools" id="cityTools"></div><div class="cfoot" id="cityNote"></div></div>';
 document.body.appendChild(root);
 function stars(i){try{return(STARS()[i]||0)}catch(e){return 0}}
-function stats(){let hs=0,sh=0,pop=0,rc=0;blds.forEach(b=>{if(b.t==='house'){hs++;pop+=4}else if(b.t==='shop')sh++;else if(b.t==='apt'){hs++;pop+=14}else{hs++;pop+=40}});for(let i=0;i<N*N;i++)rc+=road[i];
+function stats(){let hs=0,sh=0,pop=0,rc=0;blds.forEach(b=>{if(b.t==='house'){hs++;pop+=4}else if(b.t==='shop'||b.t==='station')sh++;else if(b.t==='apt'){hs++;pop+=14}else{hs++;pop+=40}});for(let i=0;i<N*N;i++)rc+=road[i];
  $('cityStat').innerHTML='Buildings '+(hs+sh)+'<br>Roads '+rc+'<br>Citizens '+pop}
 function icon(id,cv){const c=cv.getContext('2d');c.imageSmoothingEnabled=true;c.clearRect(0,0,40,32);
  const fit=(s,sc)=>{const w=s.cv.width/K*sc,h=s.cv.height/K*sc;c.drawImage(s.cv,(40-w)/2,32-h-1,w,h)};
@@ -18,6 +18,8 @@ function icon(id,cv){const c=cv.getContext('2d');c.imageSmoothingEnabled=true;c.
  else if(id==='land'){dia('#5aa83c','#2e6a24');c.fillStyle='#8bd466';c.fillRect(14,15,2,1);c.fillRect(24,18,2,1);c.fillRect(19,12,2,1)}
  else if(id==='beach'){dia('#e6d2a8','#d9c598');c.fillStyle='#eaf7ff';c.fillRect(13,17,3,1);c.fillRect(22,20,2,1);c.fillStyle='#2f8fd8';c.fillRect(17,22,6,2)}
  else if(id==='hill'){fillPoly(c,[[2,27],[14,9],[26,27]],'#5f9a3c');fillPoly(c,[[10,27],[25,4],[38,27]],'#8d8371');fillPoly(c,[[20,12],[25,4],[30,12],[25,10]],'#f4f8fc')}
+ else if(id==='station')fit(BSET.station[0],0.6);
+ else if(id==='rail'){dia('#5aa83c','#2e6a24');line(c,[9,11],[29,21],'#9a9da6');for(let k=0;k<6;k++)line(c,[11+k*4,8+k*2],[5+k*4,14+k*2],'#6b4a2b');line(c,[11,9],[33,20],'#2a2f3a');line(c,[7,13],[29,24],'#2a2f3a')}
  else if(id==='bull'){dia('#d9d1b8','#8a8473');line(c,[12,10],[28,22],'#c4382a');line(c,[12,11],[28,23],'#c4382a');line(c,[28,10],[12,22],'#c4382a');line(c,[28,11],[12,23],'#c4382a')}}
 function buildTools(){const tb=$('cityTools');tb.innerHTML='';
  TOOLS.forEach(t=>{const b=document.createElement('button');b.className='ct'+(t.id===tool?' on':'');b.dataset.tool=t.id;b.innerHTML='<canvas width="40" height="32"></canvas>'+t.label+'<small>'+t.key+'</small>';icon(t.id,b.firstChild);b.onclick=()=>setTool(t.id);tb.appendChild(b)});
@@ -42,7 +44,7 @@ function bindInput(){const cv=ctx.canvas;
   if(panning){const r=cv.getBoundingClientRect(),k=VW/r.width/ZM;camX=Math.round(panning.cx-(e.clientX-panning.x)*k);camY=Math.round(panning.cy-(e.clientY-panning.y)*k);clampCam();panning.moved=Math.max(panning.moved,Math.abs(e.clientX-panning.x)+Math.abs(e.clientY-panning.y));return}
   const t=toTile(w);hover=inb(t[0],t[1])?t:null;
   hoverLM=tool==='pan'?lmAt(w):null;bankHover=!!(hoverLM&&hoverLM.id==='c2');if(tool==='pan')cv.style.cursor=hoverLM?'pointer':'grab';
-  if(stroking&&hover&&I(hover[0],hover[1])!==lastTile&&FP[tool]!==2&&tool!=='move'){lastTile=I(hover[0],hover[1]);applyAt(hover[0],hover[1])}});
+  if(stroking&&hover&&I(hover[0],hover[1])!==lastTile&&FP[tool]!==2&&tool!=='move'){if(tool==='rail'&&lastTile>=0){let x=lastTile%N,y=(lastTile/N)|0,g=0;while((x!==hover[0]||y!==hover[1])&&g++<96){if(Math.abs(hover[0]-x)>=Math.abs(hover[1]-y))x+=Math.sign(hover[0]-x);else y+=Math.sign(hover[1]-y);applyAt(x,y)}}else applyAt(hover[0],hover[1]);lastTile=I(hover[0],hover[1])}});
  const up=e=>{pts.delete(e.pointerId);
   if(tool==='move'&&held&&pickedPress&&stroking){const t=hover;if(t&&(t[0]!==held.ox||t[1]!==held.oy)&&canAt(t[0],t[1])){placeHeld(t[0],t[1]);snap=pickSnap;changed=true;dirtyG=dirtyO=true;stats()}}pickedPress=false;
   if(panning){const hit=(downAt&&downAt.pan&&panning.moved<5)?lmAt(downAt.w):null;if(hit){panning=null;downAt=null;openChapter(hit);return}panning=null;downAt=null;cv.style.cursor=tool==='pan'?(hoverLM?'pointer':'grab'):'crosshair'}

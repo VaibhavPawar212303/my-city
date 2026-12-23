@@ -68,13 +68,13 @@ function bikeDraw(c,x,y,t,off,right){const d=right?1:-1,X=Math.round(x),Y=Math.r
  c.fillStyle=hel;c.fillRect(hx-1,hy-1,6,2);c.fillRect(hx,hy-2,4,1);c.fillStyle=shadeHex(hel,-40);c.fillRect(hx-(d>0?1:-4),hy+1,2,1)}
 // ---------- world state ----------
 const I=(x,y)=>y*N+x,inb=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
-let terr=new Uint8Array(N*N),road=new Uint8Array(N*N),occ=new Int16Array(N*N),trees=new Map(),blds=[],fences=new Set(),boats=new Set(),hills=new Map();
+let terr=new Uint8Array(N*N),road=new Uint8Array(N*N),occ=new Int16Array(N*N),trees=new Map(),blds=[],fences=new Set(),boats=new Set(),hills=new Map(),rail=new Set();
 const BX=10.5,BY=8.35,PX0=10,PX1=13,PY0=8,PY1=12;
-const FP={house:2,shop:2,apt:2,tower:2,tree:1};
+const FP={station:2,house:2,shop:2,apt:2,tower:2,tree:1};
 const roadAt=(x,y)=>inb(x,y)&&road[I(x,y)]===1;
 function rebuildOcc(){occ.fill(0);blds.forEach((b,i)=>{for(let j=0;j<2;j++)for(let k=0;k<2;k++)if(inb(b.x+k,b.y+j))occ[I(b.x+k,b.y+j)]=i+1})}
 function near(x,y,a){for(let j=-1;j<2;j++)for(let k=-1;k<2;k++)if(inb(x+k,y+j)&&a[I(x+k,y+j)])return true;return false}
 function fitsBld(x,y){for(let j=0;j<2;j++)for(let k=0;k<2;k++)if(!free(x+k,y+j)||near(x+k,y+j,road))return false;return true}
 // grass the road can widen onto
-function verge(x,y){return inb(x,y)&&terr[I(x,y)]===0&&!road[I(x,y)]&&!occ[I(x,y)]&&!hills.has(I(x,y))}
-function free(x,y){return inb(x,y)&&!hills.has(I(x,y))&&terr[I(x,y)]===0&&!road[I(x,y)]&&!occ[I(x,y)]&&!fences.has(I(x,y))}
+function verge(x,y){return inb(x,y)&&terr[I(x,y)]===0&&!road[I(x,y)]&&!occ[I(x,y)]&&!hills.has(I(x,y))&&!rail.has(I(x,y))}
+function free(x,y){return inb(x,y)&&!hills.has(I(x,y))&&!rail.has(I(x,y))&&terr[I(x,y)]===0&&!road[I(x,y)]&&!occ[I(x,y)]&&!fences.has(I(x,y))}
