@@ -1,7 +1,7 @@
 // Code Lab: City of Code, builder edition. A pixel-art isometric sandbox: pan around, build roads, houses and more.
 // Chapter buildings open their levels; the stadium yard is a live construction site.
 (function(){
-const K=3,VW=500,VH=312,N=48,GW=1600,GH=896,OX=800,OY=104,KEY='codelab-city-v1';
+let VW=500,VH=312;const K=3,N=48,GW=1600,GH=896,OX=800,OY=104,KEY='codelab-city-v1';
 let ROT=0,ZM=1;
 const RT=(x,y)=>ROT===0?[x,y]:ROT===1?[N-y,x]:ROT===2?[N-x,N-y]:[y,N-x];
 const RI=(x,y)=>ROT===0?[x,y]:ROT===1?[y,N-x]:ROT===2?[N-x,N-y]:[N-y,x];

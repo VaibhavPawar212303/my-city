@@ -2,14 +2,18 @@
   const t=TOOLS.find(x=>x.key===k);if(t){setTool(t.id);return}if(k==='z')doUndo()});
  document.addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;delete keys[k]})}
 let inited=false;
+// about 2 screen px per world px on a desktop, smaller on phones so more city fits
+function fitView(){if(!ctx||!root.classList.contains('on'))return;const cv=ctx.canvas,b=cv.parentNode,w=b.clientWidth,h=b.clientHeight;if(!w||!h)return;const s=Math.max(1.3,Math.min(2,w/500)),nw=Math.round(w/s),nh=Math.round(h/s);if(nw===VW&&nh===VH&&cv.width===nw*K)return;const mx=camX+VW/(2*ZM),my=camY+VH/(2*ZM);VW=nw;VH=nh;cv.width=VW*K;cv.height=VH*K;ctx.imageSmoothingEnabled=true;camX=Math.round(mx-VW/(2*ZM));camY=Math.round(my-VH/(2*ZM));clampCam();lastFlag=''}
+addEventListener('resize',fitView);
 function open(){
+ const first=!inited;
  if(!inited){inited=true;
   let ok=false;try{ok=load(localStorage.getItem(KEY)||'')}catch(e){}if(!ok)genStart();ensureLots();
   ctx=$('citycv').getContext('2d');ctx.imageSmoothingEnabled=true;bake();rebuildObjs();
   buildTools();bindInput();$('cityBank').onclick=openBank;
   const a=P(BX+1.5,BY+1,0);camX=a[0]-VW/2;camY=a[1]-VH/2+30;clampCam();setTool('pan');stats();syncAgents()}
  let tg=0;for(let i=0;i<40;i++)tg+=stars(i);$('cityHud').textContent=tg+' stars earned. Click a building.';
- root.classList.add('on');lastT=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
+ root.classList.add('on');fitView();if(first){const a=P(BX+1.5,BY+1,0);camX=a[0]-VW/2;camY=a[1]-VH/2+30;clampCam()}lastT=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
 function close(){closePanel();hoverLM=null;cancelHeld();root.classList.remove('on');cancelAnimationFrame(raf);bankHover=false;keys={};panning=null;stroking=false}
 root.addEventListener('click',e=>{if(e.target===root)close()});
 $('cityX').onclick=close;
@@ -24,6 +28,14 @@ if(stx){
   }
 }
 window.__city={open,close,openBank,setTool,get agents(){return{cars,folks,bikers}},get held(){return held},get tool(){return tool},get counts(){let r=0;for(let i=0;i<N*N;i++)r+=road[i];return{roads:r,blds:blds.length,trees:trees.size,cars:cars.length,folks:folks.length,bikers:bikers.length}},tileCenter:(x,y)=>{const a=P(x+0.5,y+0.5),r=ctx.canvas.getBoundingClientRect();return[r.left+(a[0]-camX)*ZM*r.width/VW,r.top+(a[1]-camY)*ZM*r.height/VH]},rotateView,stepZoom,get rot(){return ROT},get zoom(){return ZM},cam:()=>[camX,camY]};
+// ---- clouds and birds ----
+const STILL=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function skyLife(c,t){if(STILL)return;const span=N*32+500,x0=OX-N*16-250,at=(seed,speed)=>x0+(seed+t*speed)%span;
+ for(let i=0;i<9;i++){const x=at(i*613,0.006+(i%3)*0.002),y=OY+((i*277)%(N*16)),r=20+(i%3)*7;
+  const puff=(dy,col)=>{c.fillStyle=col;c.beginPath();[[0,0,1],[r*0.9,3,0.72],[-r*0.9,4,0.66],[r*0.25,-r*0.35,0.7]].forEach(p=>{const cx=x+p[0],cy=y+dy+p[1];c.moveTo(cx+r*p[2],cy);c.ellipse(cx,cy,r*p[2],r*p[2]*0.55,0,0,7)});c.fill()};
+  puff(0,'rgba(20,40,60,.10)');puff(-110,'rgba(255,255,255,.55)')}
+ c.strokeStyle='#2a2f3a';c.lineWidth=1;
+ for(let f=0;f<3;f++){const x=at(f*521+200,0.028),y=OY+120+((f*331)%(N*11));for(let b=0;b<3;b++){const bx=x-b*9,by=y+(b%2)*7+Math.sin(t/900+f)*6,w=Math.sin(t/110+b+f)*2.5;c.beginPath();c.moveTo(bx-4,by-w);c.lineTo(bx,by);c.lineTo(bx+4,by-w);c.stroke()}}}
 // ---- day / night ----
 let nMode='day',nCur=0,nAct=false,EL=null,ELx=null,elR=[],OKS=null,nBtn=null,flR=[];const NV=new Map(),NCYC=150,FLM=[[-42.1,-17.9],[43.2,-16.5],[-33.5,18],[33.5,18.6]];
 function nTarget(t){if(nMode==='day')return 0;if(nMode==='night')return 1;const d=new Date(),h=d.getHours()+d.getMinutes()/60;return h>=18&&h<19.5?(h-18)/1.5:h>=5&&h<6.5?1-(h-5)/1.5:(h>=19.5||h<5)?1:0}

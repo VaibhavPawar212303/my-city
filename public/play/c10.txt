@@ -29,15 +29,20 @@ function bindInput(){const cv=ctx.canvas;
  cv.addEventListener('contextmenu',e=>e.preventDefault());
  let wheelT=0;cv.addEventListener('wheel',e=>{e.preventDefault();const n=performance.now();if(n-wheelT<160)return;wheelT=n;const w=toWorld(e);stepZoom(e.deltaY<0?1:-1,w[0],w[1])},{passive:false});
  document.querySelectorAll('#cityView button').forEach(b=>{b.onclick=()=>{const v=b.dataset.v;if(v==='rl')rotateView(-1);else if(v==='rr')rotateView(1);else if(v==='zi')stepZoom(1);else stepZoom(-1)}});
- cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const w=toWorld(e);
+ const pts=new Map();let pinch=0;const gap=()=>{const[a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
+ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);if(e.pointerType==='touch')pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size>1){cancelHeld();if(stroking&&changed){load(snap);dirtyG=dirtyO=true;stats()}stroking=false;panning=null;downAt=null;pickedPress=false;pinch=gap();return}
+  const w=toWorld(e);
   if(e.button===2||e.button===1||tool==='pan'||e.shiftKey){panning={x:e.clientX,y:e.clientY,cx:camX,cy:camY,moved:0};downAt={w,pan:tool==='pan'&&e.button===0};cv.style.cursor='grabbing';return}
   const t=toTile(w);snap=ser();changed=false;stroking=true;lastTile=-1;applyAt(t[0],t[1]);lastTile=I(t[0],t[1])});
- cv.addEventListener('pointermove',e=>{const w=toWorld(e);
+ cv.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size>1){const d=gap();if(d>pinch*1.35||d<pinch/1.35){const[a,b]=[...pts.values()],m=toWorld({clientX:(a[0]+b[0])/2,clientY:(a[1]+b[1])/2});stepZoom(d>pinch?1:-1,m[0],m[1]);pinch=d}return}
+  const w=toWorld(e);
   if(panning){const r=cv.getBoundingClientRect(),k=VW/r.width/ZM;camX=Math.round(panning.cx-(e.clientX-panning.x)*k);camY=Math.round(panning.cy-(e.clientY-panning.y)*k);clampCam();panning.moved=Math.max(panning.moved,Math.abs(e.clientX-panning.x)+Math.abs(e.clientY-panning.y));return}
   const t=toTile(w);hover=inb(t[0],t[1])?t:null;
   hoverLM=tool==='pan'?lmAt(w):null;bankHover=!!(hoverLM&&hoverLM.id==='c2');if(tool==='pan')cv.style.cursor=hoverLM?'pointer':'grab';
   if(stroking&&hover&&I(hover[0],hover[1])!==lastTile&&FP[tool]!==2&&tool!=='move'){lastTile=I(hover[0],hover[1]);applyAt(hover[0],hover[1])}});
- const up=e=>{
+ const up=e=>{pts.delete(e.pointerId);
   if(tool==='move'&&held&&pickedPress&&stroking){const t=hover;if(t&&(t[0]!==held.ox||t[1]!==held.oy)&&canAt(t[0],t[1])){placeHeld(t[0],t[1]);snap=pickSnap;changed=true;dirtyG=dirtyO=true;stats()}}pickedPress=false;
   if(panning){const hit=(downAt&&downAt.pan&&panning.moved<5)?lmAt(downAt.w):null;if(hit){panning=null;downAt=null;openChapter(hit);return}panning=null;downAt=null;cv.style.cursor=tool==='pan'?(hoverLM?'pointer':'grab'):'crosshair'}
   if(stroking){stroking=false;if(changed){undo.push(snap);if(undo.length>40)undo.shift();save()}}};

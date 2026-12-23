@@ -168,6 +168,7 @@ main{height:calc(100vh - 60px);min-height:620px;align-items:stretch;overflow:hid
 #side #term{flex:none;height:clamp(110px,19vh,210px)!important;min-height:0!important;max-height:none!important;overflow:auto}
 #side .console .rows{height:clamp(110px,19vh,210px);min-height:0!important;max-height:none!important;overflow:auto}
 }
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}#chap{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;align-items:center}#chap>*{flex:none;white-space:nowrap}#chap .dsa.soon{flex-direction:row;align-items:center;gap:12px}.ch{width:auto}}
 </style></head><body>
 <header><a href="/code-lab" class="logo" style="text-decoration:none;color:inherit">Code <span>Lab</span></a>
  <div class="stats"><span id="langs" style="display:flex;gap:4px"><button class="lg" data-l="c">C</button><button class="lg" data-l="java">Java</button></span><span class="pill" id="xp">XP 0</span><span class="pill" id="stars">0 / 30 stars</span><button id="snd" title="sound on/off" style="padding:4px 10px">Sound: off</button></div>
