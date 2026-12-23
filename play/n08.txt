@@ -1,2 +1,0 @@
- c.fillStyle=SPK;sparkles.forEach(s=>{const a=P(s[0],s[1]);if(a[0]<camX-4||a[0]>camX+vw||a[1]<camY-4||a[1]>camY+vh)return;const ph=(t/420+s[2])%3;if(ph<1)c.fillRect(a[0],a[1],ph<0.5?2:3,1)});
- let ghost=null;
