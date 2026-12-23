@@ -1,0 +1,217 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Course {
+  id          String       @id @default(uuid())
+  userId      String
+  title       String
+  description String?
+  imageUrl    String?
+  price       Float?
+  isPublished Boolean      @default(false)
+  categoryId  String?
+  category    category?    @relation(fields: [categoryId], references: [id])
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  attachments Attachment[]
+  chapters    Chapter[]
+  purchases   Purchase[]
+
+  @@index([categoryId])
+}
+
+model category {
+  id   String @id @default(uuid())
+  name String
+
+  books Book[]
+
+  courses Course[]
+}
+
+model Attachment {
+  id        String   @id @default(uuid())
+  name      String
+  url       String
+  courseId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+}
+
+model Chapter {
+  id           String         @id @default(uuid())
+  title        String
+  description  String?
+  videourl     String?
+  position     Int
+  isPublished  Boolean        @default(false)
+  isFree       Boolean        @default(false)
+  courseId     String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  course       Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  userProgress UserProgress[]
+}
+
+model UserProgress {
+  id          String   @id @default(uuid())
+  userId      String
+  chapterId   String
+  isCompleted Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  chapter     Chapter  @relation(fields: [chapterId], references: [id])
+
+  @@unique([userId, chapterId])
+  @@index([chapterId])
+}
+
+model Purchase {
+  id        String   @id @default(uuid())
+  userId    String
+  courseId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+}
+
+model Blog {
+  id      String @id @default(uuid())
+  userId  String
+  title   String
+  content String
+
+  draftContent String?
+  tags         String[]
+
+  imageUrl    String?
+  isPublished Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Book {
+  id          String    @id @default(uuid())
+  userId      String
+  title       String
+  description String?
+  imageUrl    String?
+  price       Float?
+  isPublished Boolean   @default(false)
+  categoryId  String?
+  category    category? @relation(fields: [categoryId], references: [id])
+
+  chapters BookChapter[]
+
+  // NEW: Relation to purchases
+  purchases BookPurchase[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+}
+
+model BookChapter {
+  id          String   @id @default(uuid())
+  title       String
+  content     String   
+  position    Int      
+  isPublished Boolean  @default(false)
+  isFree      Boolean  @default(false) 
+
+  bookId      String
+  book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  
+  preferredVoice String?
+  quiz        Json?    
+  userProgress BookUserProgress[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([bookId])
+}
+
+model BookPurchase {
+  id     String @id @default(uuid())
+  userId String
+  bookId String
+  book   Book   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, bookId]) // One purchase per user per book
+  @@index([bookId])
+}
+
+model BookUserProgress {
+  id            String  @id @default(uuid())
+  userId        String
+  bookChapterId String
+  isCompleted   Boolean @default(false)
+
+  chapter BookChapter @relation(fields: [bookChapterId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, bookChapterId]) // One progress record per user per chapter
+  @@index([bookChapterId])
+}
+
+model StripeCustomer {
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  stripeCustomerId String   @unique
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+enum crdb_internal_region {
+  gcp_asia_southeast1 @map("gcp-asia-southeast1")
+}
+
+// Hands-on assignments (e.g. "ui-automation"). A learner's script is verified by the
+// events the demo pages report against their personal token.
+// tool: "playwright" or "cypress" for automation stages (one assignment per stage per tool), "none"
+// for Manual testing. See lib/tools.ts.
+model Assignment {
+  id          String            @id @default(uuid())
+  userId      String
+  slug        String
+  tool        String            @default("playwright")
+  token       String            @unique
+  startedAt   DateTime          @default(now())
+  completedAt DateTime?
+  events      AssignmentEvent[]
+
+  @@unique([userId, slug, tool])
+}
+
+model AssignmentEvent {
+  id           String     @id @default(uuid())
+  assignmentId String
+  name         String
+  // Only verified events count: the demo page must have been driven by an automation tool.
+  verified     Boolean    @default(false)
+  reason       String?
+  signals      Json?
+  createdAt    DateTime   @default(now())
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, name])
+  @@index([assignmentId])
+}
