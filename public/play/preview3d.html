@@ -1,26 +1,26 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>City of Code: 3D preview</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>City of Code</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#bfe3f5;font:14px system-ui,sans-serif}canvas{display:block}
 #info{position:fixed;left:12px;top:12px;background:#fffdf8e6;border:1px solid #d8d2c4;border-radius:8px;padding:8px 12px}#chapters a{display:inline-block;margin:6px 6px 0 0;padding:3px 10px;border-radius:6px;color:#fff;font-weight:700;text-decoration:none}#tools{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;background:#fffdf8e6;border:1px solid #d8d2c4;border-radius:10px;padding:8px;white-space:nowrap}
 #tools button{font:600 14px system-ui,sans-serif;padding:8px 14px;border:1px solid #b9b3a5;border-radius:7px;background:#fff;cursor:pointer}#tools button[aria-pressed=true]{background:#ffd966;border-color:#15161a}#tools button:disabled{opacity:.45;cursor:default}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head><body>
-<div id="info"><div id="stat">Loading the 3D city…</div><nav id="chapters" aria-label="Chapters"></nav></div>
+<div id="info"><div id="stat">Loading the 3D city…</div><nav id="chapters" aria-label="Chapters"><a href="/play" style="background:#15161a">← Lessons</a></nav></div>
 <div id="tools" role="toolbar" aria-label="Building tools"><button data-t="look" aria-pressed="true">Look</button><button data-t="road">Road</button><button data-t="house">House</button><button data-t="tree">Tree</button><button data-t="remove">Remove</button><button id="undo" disabled>Undo</button></div>
 <script type="module">
-// Experiment: the saved City (or the starting one) as a live 3D scene. Its tools edit the same save as the game.
+// The City of Code: the saved city (or the starting one) as a live 3D scene, built from the game's map and model code.
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const info=document.getElementById('stat'),nav=document.getElementById('chapters');
 try{
 const text=async f=>{const r=await fetch('/play/'+f);if(!r.ok)throw new Error(f+' '+r.status);return r.text()};
-const [n01,n06,c04,n04,c07,...s]=await Promise.all(['n01c.txt','n06.txt','c04.txt','n04.txt','c07.txt','s3a.txt','s3b.txt','s3d_bld.txt','s3d_lm.txt','s3d_site.txt','s3d_site2.txt','s3d_rail.txt'].map(text));
+const [n01,n06,n08b,c04,n04,c07,...s]=await Promise.all(['n01c.txt','n06.txt','n08b.txt','c04.txt','n04.txt','c07.txt','s3a.txt','s3b.txt','s3d_bld.txt','s3d_lm.txt','s3d_site.txt','s3d_site2.txt','s3d_rail.txt'].map(text));
 
 // ---- map data: same generator and save format as the game ----
 const N=48,I=(x,y)=>y*N+x,inb=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
 const line=(src,start)=>src.split('\n').find(l=>l.startsWith(start));
 const between=(src,a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);if(i<0||j<0)throw new Error('missing '+a);return src.slice(i,j)};
-const world=new Function('N','I','inb','saved','c04',`
+const world=new Function('N','I','inb','saved','c04','n08b',`
 ${line(n01,'let seed=7;')}
 ${line(n01,'const hash=')}
 ${line(n01,'const vnoise=')}
@@ -31,8 +31,9 @@ const free=(x,y)=>inb(x,y)&&!hills.has(I(x,y))&&!rail.has(I(x,y))&&terr[I(x,y)]=
 const near=(x,y,a)=>{for(let j=-1;j<2;j++)for(let k=-1;k<2;k++)if(inb(x+k,y+j)&&a[I(x+k,y+j)])return true;return false};
 const tryPlace=(t,x,y)=>{for(let j=0;j<2;j++)for(let k=0;k<2;k++)if(!free(x+k,y+j)||near(x+k,y+j,road))return;for(let j=0;j<2;j++)for(let k=0;k<2;k++)trees.delete(I(x+k,y+j));blds.push({t,x,y,v:Math.floor(hash(x+3,y+5)*3)});rebuildOcc()};
 ${between(n06,'function genStart(){','// ---------- save / undo')}
-let ok=false;
-try{const o=JSON.parse(saved);if(o&&o.v===1&&o.t.length===N*N){terr=Uint8Array.from(o.t,Number);road=Uint8Array.from(o.r,Number);trees=new Map(o.tr);blds=o.b;hills=new Map(o.m||[]);rail=new Set(o.rl||[]);fences=new Set(o.f||[]);boats=new Set(o.bo||[]);rebuildOcc();ok=true}}catch(e){}
+${between(n08b,'function seaOut(','{const g0=')}
+${between(n08b,'function load(s){','{const t=TOOLS')}
+const ok=!!saved&&load(saved);
 const readable=ok||!saved;
 if(!ok){genStart();for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(x>=32||y>=32){const i=I(x,y);terr[i]=1;road[i]=0;rail.delete(i);hills.delete(i);trees.delete(i)}}
 ${line(c04,'const LOTS=')}
@@ -56,7 +57,7 @@ const apply=(tool,x,y)=>{if(!can(tool,x,y))return false;const i=I(x,y);
  return true};
 const save=()=>JSON.stringify({v:1,t:Array.from(terr).join(''),r:Array.from(road).join(''),tr:Array.from(trees),b:blds,f:Array.from(fences),bo:Array.from(boats),m:Array.from(hills),rl:Array.from(rail)});
 const restore=j=>{const o=JSON.parse(j);road.set(Array.from(o.r,Number));trees.clear();o.tr.forEach(([k,v])=>trees.set(k,v));blds.length=0;blds.push(...o.b);fences=new Set(o.f);boats=new Set(o.bo);rail.clear();o.rl.forEach(k=>rail.add(k));rebuildOcc()};
-return{occ,terr,road,trees,blds,hills,rail,hash,vnoise,verge,hillH,hexMix,can,apply,save,restore,readable};`)(N,I,inb,localStorage.getItem('codelab-city-v1'),c04);
+return{occ,terr,road,trees,blds,hills,rail,hash,vnoise,verge,hillH,hexMix,can,apply,save,restore,readable};`)(N,I,inb,localStorage.getItem('codelab-city-v1'),c04,n08b);
 const {occ,terr,road,trees,blds,hills,rail,hash,vnoise,verge,hillH,hexMix}=world;
 
 // ---- the game's own model builders, with sprite rendering switched off ----
@@ -235,6 +236,7 @@ const ctl=new OrbitControls(camera,renderer.domElement);ctl.target.set(11,0,11);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 renderer.shadowMap.needsUpdate=true;
 // ---- click a chapter building (or its name) to open its lessons in the game ----
+const soon=document.createElement('div');soon.setAttribute('role','status');nav.after(soon);
 const openUrl=id=>'/play?chapter='+id,hits=[];
 const hit=(id,x,z,w,h)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,w));m.position.set(x,h/2,z);m.userData.id=id;m.updateMatrixWorld();hits.push(m)};
 for(const[,id,name,col,cx,cy]of chapters){hit(id,+cx,+cy,2,3);const a=document.createElement('a');a.href=openUrl(id);a.textContent=name;a.style.background=col;nav.appendChild(a)}
@@ -264,18 +266,18 @@ function hover(e){if(tool==='look'){marker.visible=false;el.style.cursor=under(e
  el.style.cursor='crosshair';const t=tileAt(e),n=tool==='house'?2:1;marker.visible=!!t&&inb(t[0],t[1]);if(!marker.visible)return;
  marker.position.set(t[0]+n/2,.06,t[1]+n/2);marker.scale.set(n,1,n);marker.material.color.set(world.can(tool,t[0],t[1])?0x6eeb6e:0xf05046)}
 function pick(name){tool=name;for(const b of document.querySelectorAll('#tools [data-t]'))b.setAttribute('aria-pressed',b.dataset.t===name);
- ctl.mouseButtons={LEFT:name==='look'?THREE.MOUSE.ROTATE:null,MIDDLE:THREE.MOUSE.ROTATE,RIGHT:THREE.MOUSE.PAN};marker.visible=false}
+ ctl.mouseButtons={LEFT:name==='look'?THREE.MOUSE.ROTATE:null,MIDDLE:THREE.MOUSE.ROTATE,RIGHT:THREE.MOUSE.PAN};ctl.touches={ONE:name==='look'?THREE.TOUCH.ROTATE:null,TWO:THREE.TOUCH.DOLLY_PAN};marker.visible=false}
 for(const b of document.querySelectorAll('#tools [data-t]')){b.onclick=()=>pick(b.dataset.t);if(!world.readable&&b.dataset.t!=='look')b.disabled=true}
 undoBtn.onclick=undo;
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}else if(e.key==='Escape')pick('look')});
 el.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(tool==='look'){down=[e.clientX,e.clientY];return}painting=true;last_=-1;from=null;edit(e)});
-addEventListener('pointerup',e=>{painting=false;const id=tool==='look'&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5&&under(e);down=null;if(id)location.href=openUrl(id)});
+addEventListener('pointerup',e=>{painting=false;const id=tool==='look'&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5&&under(e);down=null;if(!id)return;if(/^c[123]$/.test(id))location.href=openUrl(id);else{soon.textContent='This chapter is coming soon.';setTimeout(()=>soon.textContent='',3000)}});
 el.addEventListener('pointermove',e=>{if(painting&&tool!=='house')edit(e);hover(e)});
 
 let frames=0,last=performance.now();
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 renderer.setAnimationLoop(t=>{if(dirty)rebuild();if(!calm)wind.value=t/1000;ripple.offset.set(t*.000012,t*.000007);for(const g of clouds){g.position.x+=.004;if(g.position.x>100)g.position.x=-68}
  ctl.target.x=THREE.MathUtils.clamp(ctl.target.x,-4,36);ctl.target.z=THREE.MathUtils.clamp(ctl.target.z,-4,36);ctl.update();camera.position.y=Math.max(camera.position.y,landH(camera.position.x,camera.position.z)+3);camera.lookAt(ctl.target);renderer.render(scene,camera);frames++;
- if(t-last>1000){const r=renderer.info.render;info.textContent=`3D preview · ${tool==='look'?'drag to turn, right-drag to move, wheel to zoom':'click or drag to build, middle-drag to turn, Esc to stop'}${world.readable?'':' · your saved city is in an older format, so building is off'} · ${Math.round(frames*1000/(t-last))} fps · ${r.calls} draw calls · ${Math.round(r.triangles/1000)}k triangles`;frames=0;last=t}});
+ if(t-last>1000){const r=renderer.info.render;info.textContent=`City of Code · ${tool==='look'?'drag to turn, right-drag to move, wheel to zoom':'click or drag to build, middle-drag to turn, Esc to stop'}${world.readable?'':' · your saved city could not be read, so building is off'} · ${Math.round(frames*1000/(t-last))} fps · ${r.calls} draw calls · ${Math.round(r.triangles/1000)}k triangles`;frames=0;last=t}});
 }catch(e){info.textContent='The 3D preview failed to load: '+e.message;console.error(e)}
 </script></body></html>

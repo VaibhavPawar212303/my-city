@@ -17,7 +17,7 @@ function open(){
 function close(){closePanel();hoverLM=null;cancelHeld();root.classList.remove('on');cancelAnimationFrame(raf);bankHover=false;keys={};panning=null;stroking=false}
 root.addEventListener('click',e=>{if(e.target===root)close()});
 $('cityX').onclick=close;
-const btn=document.createElement('button');btn.id='cityBtn';btn.textContent='City';btn.title='Open the City of Code';btn.style.cssText='padding:4px 12px;font-weight:700';btn.onclick=open;
+const btn=document.createElement('button');btn.id='cityBtn';btn.textContent='City';btn.title='Open the City of Code';btn.style.cssText='padding:4px 12px;font-weight:700';btn.onclick=()=>location.href='/play/preview3d.html';
 const stx=document.querySelector('header .stats');
 if(stx){
   const langs=document.getElementById('langs');
@@ -27,7 +27,8 @@ if(stx){
     stx.appendChild(btn);
   }
 }
-{const L=LM.find(l=>l.id===new URLSearchParams(location.search).get('chapter'));if(L){open();openChapter(L)}}
+{const L=LM.find(l=>l.id===new URLSearchParams(location.search).get('chapter'));// a chapter clicked in the City opens its first unfinished lesson
+ const c=L&&CHAPS[L.no-1];if(c){let i=c.from;while(i<c.to&&STARS()[i])i++;setLevel(i)}}
 window.__city={open,close,openBank,setTool,get agents(){return{cars,folks,bikers}},get held(){return held},get tool(){return tool},get counts(){let r=0;for(let i=0;i<N*N;i++)r+=road[i];return{roads:r,blds:blds.length,trees:trees.size,cars:cars.length,folks:folks.length,bikers:bikers.length}},tileCenter:(x,y)=>{const a=P(x+0.5,y+0.5),r=ctx.canvas.getBoundingClientRect();return[r.left+(a[0]-camX)*ZM*r.width/VW,r.top+(a[1]-camY)*ZM*r.height/VH]},rotateView,stepZoom,get rot(){return ROT},get zoom(){return ZM},cam:()=>[camX,camY]};
 // ---- clouds and birds ----
 const STILL=matchMedia('(prefers-reduced-motion: reduce)').matches;
