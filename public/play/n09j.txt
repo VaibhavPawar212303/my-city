@@ -27,6 +27,7 @@ if(stx){
     stx.appendChild(btn);
   }
 }
+{const L=LM.find(l=>l.id===new URLSearchParams(location.search).get('chapter'));if(L){open();openChapter(L)}}
 window.__city={open,close,openBank,setTool,get agents(){return{cars,folks,bikers}},get held(){return held},get tool(){return tool},get counts(){let r=0;for(let i=0;i<N*N;i++)r+=road[i];return{roads:r,blds:blds.length,trees:trees.size,cars:cars.length,folks:folks.length,bikers:bikers.length}},tileCenter:(x,y)=>{const a=P(x+0.5,y+0.5),r=ctx.canvas.getBoundingClientRect();return[r.left+(a[0]-camX)*ZM*r.width/VW,r.top+(a[1]-camY)*ZM*r.height/VH]},rotateView,stepZoom,get rot(){return ROT},get zoom(){return ZM},cam:()=>[camX,camY]};
 // ---- clouds and birds ----
 const STILL=matchMedia('(prefers-reduced-motion: reduce)').matches;

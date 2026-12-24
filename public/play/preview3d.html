@@ -1,0 +1,281 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>City of Code: 3D preview</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#bfe3f5;font:14px system-ui,sans-serif}canvas{display:block}
+#info{position:fixed;left:12px;top:12px;background:#fffdf8e6;border:1px solid #d8d2c4;border-radius:8px;padding:8px 12px}#chapters a{display:inline-block;margin:6px 6px 0 0;padding:3px 10px;border-radius:6px;color:#fff;font-weight:700;text-decoration:none}#tools{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;background:#fffdf8e6;border:1px solid #d8d2c4;border-radius:10px;padding:8px;white-space:nowrap}
+#tools button{font:600 14px system-ui,sans-serif;padding:8px 14px;border:1px solid #b9b3a5;border-radius:7px;background:#fff;cursor:pointer}#tools button[aria-pressed=true]{background:#ffd966;border-color:#15161a}#tools button:disabled{opacity:.45;cursor:default}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head><body>
+<div id="info"><div id="stat">Loading the 3D city…</div><nav id="chapters" aria-label="Chapters"></nav></div>
+<div id="tools" role="toolbar" aria-label="Building tools"><button data-t="look" aria-pressed="true">Look</button><button data-t="road">Road</button><button data-t="house">House</button><button data-t="tree">Tree</button><button data-t="remove">Remove</button><button id="undo" disabled>Undo</button></div>
+<script type="module">
+// Experiment: the saved City (or the starting one) as a live 3D scene. Its tools edit the same save as the game.
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+const info=document.getElementById('stat'),nav=document.getElementById('chapters');
+try{
+const text=async f=>{const r=await fetch('/play/'+f);if(!r.ok)throw new Error(f+' '+r.status);return r.text()};
+const [n01,n06,c04,n04,c07,...s]=await Promise.all(['n01c.txt','n06.txt','c04.txt','n04.txt','c07.txt','s3a.txt','s3b.txt','s3d_bld.txt','s3d_lm.txt','s3d_site.txt','s3d_site2.txt','s3d_rail.txt'].map(text));
+
+// ---- map data: same generator and save format as the game ----
+const N=48,I=(x,y)=>y*N+x,inb=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
+const line=(src,start)=>src.split('\n').find(l=>l.startsWith(start));
+const between=(src,a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);if(i<0||j<0)throw new Error('missing '+a);return src.slice(i,j)};
+const world=new Function('N','I','inb','saved','c04',`
+${line(n01,'let seed=7;')}
+${line(n01,'const hash=')}
+${line(n01,'const vnoise=')}
+const PX0=10,PX1=13,PY0=8,PY1=12;
+let terr=new Uint8Array(N*N),road=new Uint8Array(N*N),occ=new Uint16Array(N*N),trees=new Map(),blds=[],fences=new Set(),boats=new Set(),hills=new Map(),rail=new Set();
+const rebuildOcc=()=>{occ.fill(0);blds.forEach((b,i)=>{for(let j=0;j<2;j++)for(let k=0;k<2;k++)occ[I(b.x+k,b.y+j)]=i+1})};
+const free=(x,y)=>inb(x,y)&&!hills.has(I(x,y))&&!rail.has(I(x,y))&&terr[I(x,y)]===0&&!road[I(x,y)]&&!occ[I(x,y)];
+const near=(x,y,a)=>{for(let j=-1;j<2;j++)for(let k=-1;k<2;k++)if(inb(x+k,y+j)&&a[I(x+k,y+j)])return true;return false};
+const tryPlace=(t,x,y)=>{for(let j=0;j<2;j++)for(let k=0;k<2;k++)if(!free(x+k,y+j)||near(x+k,y+j,road))return;for(let j=0;j<2;j++)for(let k=0;k<2;k++)trees.delete(I(x+k,y+j));blds.push({t,x,y,v:Math.floor(hash(x+3,y+5)*3)});rebuildOcc()};
+${between(n06,'function genStart(){','// ---------- save / undo')}
+let ok=false;
+try{const o=JSON.parse(saved);if(o&&o.v===1&&o.t.length===N*N){terr=Uint8Array.from(o.t,Number);road=Uint8Array.from(o.r,Number);trees=new Map(o.tr);blds=o.b;hills=new Map(o.m||[]);rail=new Set(o.rl||[]);fences=new Set(o.f||[]);boats=new Set(o.bo||[]);rebuildOcc();ok=true}}catch(e){}
+const readable=ok||!saved;
+if(!ok){genStart();for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(x>=32||y>=32){const i=I(x,y);terr[i]=1;road[i]=0;rail.delete(i);hills.delete(i);trees.delete(i)}}
+${line(c04,'const LOTS=')}
+LOTS.forEach(r=>{for(let y=r[1];y<=r[3];y++)for(let x=r[0];x<=r[2];x++){const i=I(x,y);terr[i]=2;road[i]=0;trees.delete(i);hills.delete(i);rail.delete(i)}});
+blds=blds.filter(b=>!LOTS.some(r=>b.x<=r[2]&&b.x+1>=r[0]&&b.y<=r[3]&&b.y+1>=r[1]));rebuildOcc();
+const verge=(x,y)=>inb(x,y)&&terr[I(x,y)]===0&&!road[I(x,y)]&&!occ[I(x,y)]&&!hills.has(I(x,y))&&!rail.has(I(x,y));
+${between(c07,'function hillH(','// the same tile as a soft 3D mesh')}
+// same rules as the game's tools
+const fits=(x,y)=>{for(let j=0;j<2;j++)for(let k=0;k<2;k++)if(!free(x+k,y+j)||fences.has(I(x+k,y+j))||near(x+k,y+j,road))return false;return true};
+const can=(tool,x,y)=>{if(!inb(x,y))return false;const i=I(x,y);
+ if(tool==='road')return terr[i]!==2&&terr[i]!==1&&!near(x,y,occ)&&!road[i]&&!hills.has(i);
+ if(tool==='house')return fits(x,y);
+ if(tool==='tree')return free(x,y)&&!fences.has(i)&&!trees.has(i);
+ return !!(occ[i]||rail.has(i)||road[i]||trees.has(i))};
+const apply=(tool,x,y)=>{if(!can(tool,x,y))return false;const i=I(x,y);
+ if(tool==='road'){road[i]=1;trees.delete(i);fences.delete(i);boats.delete(i)}
+ else if(tool==='house'){for(let j=0;j<2;j++)for(let k=0;k<2;k++)trees.delete(I(x+k,y+j));blds.push({t:'house',x,y,v:Math.floor(hash(x+3,y+5)*3)});rebuildOcc()}
+ else if(tool==='tree')trees.set(i,['g','g','w','w','p','y','o'][(Math.random()*7)|0]);
+ else if(occ[i]){blds.splice(occ[i]-1,1);rebuildOcc()}
+ else if(rail.has(i))rail.delete(i);else if(road[i])road[i]=0;else trees.delete(i);
+ return true};
+const save=()=>JSON.stringify({v:1,t:Array.from(terr).join(''),r:Array.from(road).join(''),tr:Array.from(trees),b:blds,f:Array.from(fences),bo:Array.from(boats),m:Array.from(hills),rl:Array.from(rail)});
+const restore=j=>{const o=JSON.parse(j);road.set(Array.from(o.r,Number));trees.clear();o.tr.forEach(([k,v])=>trees.set(k,v));blds.length=0;blds.push(...o.b);fences=new Set(o.f);boats=new Set(o.bo);rail.clear();o.rl.forEach(k=>rail.add(k));rebuildOcc()};
+return{occ,terr,road,trees,blds,hills,rail,hash,vnoise,verge,hillH,hexMix,can,apply,save,restore,readable};`)(N,I,inb,localStorage.getItem('codelab-city-v1'),c04);
+const {occ,terr,road,trees,blds,hills,rail,hash,vnoise,verge,hillH,hexMix}=world;
+
+// ---- the game's own model builders, with sprite rendering switched off ----
+const [s3a,s3b,...bld]=s;
+const src=(s3a+s3b)
+ .replace('function vshot(W,H,px,py,grp){',()=>'function vshot(W,H,px,py,grp){return document.createElement("canvas");')
+ .replace('return{spec,SZ,tree,car,bike,',()=>bld.join('')+'\nreturn{buildB,buildTree,buildStadium,slopeTree,buildCar,LM_SPEC,BH,BS,BA,BT,BST,rbox,at,M,')
+ // fewer triangles per tree: there are hundreds of them on screen at once
+ .replace('new THREE.IcosahedronGeometry(r,3)',()=>'new THREE.IcosahedronGeometry(r,1)')
+ .replace('R(i+k,2)*.12,2)',()=>'R(i+k,2)*.12,0)')
+ .replace('new THREE.TorusGeometry(r*.78,.08,8,24)',()=>'new THREE.TorusGeometry(r*.78,.08,4,10)');
+const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+const S3=await (await import(url)).initS3D(THREE,1);
+
+// ---- scene ----
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();const paint=(w,h,draw)=>{const k=document.createElement('canvas');k.width=w;k.height=h;draw(k.getContext('2d'));const t=new THREE.CanvasTexture(k);t.colorSpace=THREE.SRGBColorSpace;return t};
+scene.background=paint(4,256,g=>{const q=g.createLinearGradient(0,0,0,256);q.addColorStop(0,'#7fc1ee');q.addColorStop(.6,'#cfeaf6');q.addColorStop(1,'#e9f4f3');g.fillStyle=q;g.fillRect(0,0,4,256)});
+scene.fog=new THREE.Fog(0xd3eaf3,55,170);
+scene.add(new THREE.HemisphereLight(0xeaf4ff,0x9aab7a,1.75));
+const sun=new THREE.DirectionalLight(0xffe9c4,1.7);sun.position.set(N/2-22,34,N/2+18);sun.target.position.set(N/2,0,N/2);sun.castShadow=true;
+sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:1,far:100});sun.shadow.normalBias=.03;
+scene.add(sun,sun.target);
+
+// merge everything that never moves: one mesh per material keeps the draw calls low
+function bake(root,into=scene){root.updateMatrixWorld(true);const by=new Map();
+ root.traverse(o=>{if(!o.isMesh)return;const m=o.material,k=[m.type,m.color.getHex(),m.roughness,m.opacity,m.map?m.map.uuid:'',m.vertexColors,m.side].join();
+  let g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrixWorld);
+  for(const a of Object.keys(g.attributes))if(!['position','normal','uv'].includes(a)&&!(a==='color'&&m.vertexColors))g.deleteAttribute(a);
+  if(!g.attributes.normal)g.computeVertexNormals();
+  if(!g.attributes.uv)g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*2),2));
+  g.clearGroups();g.morphAttributes={};
+  let e=by.get(k);if(!e)by.set(k,e={m,list:[]});e.list.push(g)});
+ for(const {m,list} of by.values()){const mesh=new THREE.Mesh(mergeGeometries(list),m);mesh.castShadow=!m.transparent;mesh.receiveShadow=true;into.add(mesh)}root.traverse(o=>{if(o.isMesh&&root.userData.throwaway)o.geometry.dispose()})}
+const layer=()=>{const g=new THREE.Group();scene.add(g);return g},groundL=layer(),hillL=layer(),plantL=layer(),houseL=layer();
+const empty=g=>{g.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.isInstancedMesh){o.material.dispose();o.dispose()}}});g.clear()};
+
+// ---- ground: one painted texture, water sunk below the land ----
+const PX=32,cv=document.createElement('canvas');cv.width=cv.height=N*PX;const c=cv.getContext('2d');
+const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x*PX,y*PX,w*PX,h*PX)};
+const roadAt=(x,y)=>inb(x,y)&&road[I(x,y)];
+const ground_=(x,y)=>occ[I(x,y)]&&terr[I(x,y)]===1?0:terr[I(x,y)];
+function paintGround(){for(let y=0;y<N;y++)for(let x=0;x<N;x++){const t=ground_(x,y),r=road[I(x,y)];
+  const grass=t===0&&!r;
+ if(!grass)box(x,y,1,1,r?(t===1?'#a9814f':'#5d626b'):t===1?'#2f8fd0':t===3?'#e3c68f':t===2?((x>=1&&x<=14&&y<=6)?'#bd9b68':'#cbc6ba'):'#cbc6ba');
+ if(grass)for(let j=0;j<4;j++)for(let k=0;k<4;k++){const n=vnoise((x+k/4)*.45,(y+j/4)*.45);c.fillStyle=`rgb(${90+38*n|0},${148+36*n|0},${64+20*n|0})`;c.fillRect((x+k/4)*PX,(y+j/4)*PX,PX/4,PX/4)}
+ const nz=0;
+ if(t===0&&!r)for(let k=0;k<14;k++)box(x+hash(x*9+k,y)*.94,y+hash(x,y*9+k)*.94,.06,.06,k%2?'#80bb5c':'#5a913f');
+ if(r&&t!==1){const h=roadAt(x-1,y)||roadAt(x+1,y),v=roadAt(x,y-1)||roadAt(x,y+1);
+  if(h&&!v)box(x+.3,y+.47,.4,.06,'#efe6c8');else if(v&&!h)box(x+.47,y+.3,.06,.4,'#efe6c8')}
+ if(rail.has(I(x,y))){const v=rail.has(I(x,y-1))||rail.has(I(x,y+1));for(const q of[.34,.62])v?box(x+q,y,.05,1,'#3a3f4a'):box(x,y+q,1,.05,'#3a3f4a')}}}
+paintGround();
+const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
+const landM=new THREE.MeshStandardMaterial({map:tex,roughness:.95});
+// ripples: a tileable normal map made from a few waves
+const ripple=paint(128,128,g=>{const d=g.createImageData(128,128),a=Math.PI/64;for(let y=0;y<128;y++)for(let x=0;x<128;x++){const i=(y*128+x)*4,
+ dx=Math.cos(a*(3*x+2*y))+.6*Math.cos(a*(7*x-4*y)),dy=Math.cos(a*(2*x+5*y))+.6*Math.cos(a*(-3*x+8*y));d.data[i]=128+dx*34;d.data[i+1]=128+dy*34;d.data[i+2]=255;d.data[i+3]=255}g.putImageData(d,0,0)});
+ripple.colorSpace=THREE.NoColorSpace;ripple.wrapS=ripple.wrapT=THREE.RepeatWrapping;ripple.repeat.set(150,150);
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.MeshStandardMaterial({color:0x2f8cc4,roughness:.22,metalness:.15,normalMap:ripple,normalScale:new THREE.Vector2(.35,.35)}));
+sea.rotation.x=-Math.PI/2;sea.position.set(16,-.14,16);sea.receiveShadow=true;scene.add(sea);
+const foamM=new THREE.MeshBasicMaterial({color:0xbfe8ee,transparent:true,opacity:.45,depthWrite:false});
+const bankM=S3.M(0x8a7350,1),mainland=(x,y)=>x<0||(y<0&&x<32);
+function buildGround(){empty(groundL);const ground=new THREE.Group();ground.userData.throwaway=true;
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){const wet=ground_(x,y)===1&&!road[I(x,y)],g=new THREE.PlaneGeometry(1,1),uv=g.attributes.uv;
+ for(let k=0;k<4;k++)uv.setXY(k,(x+uv.getX(k))/N,1-(y+1-uv.getY(k))/N);
+ g.rotateX(-Math.PI/2);if(!wet){const m=new THREE.Mesh(g,landM);m.position.set(x+.5,0,y+.5);ground.add(m)}
+ if(!wet)for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(mainland(nx,ny)||inb(nx,ny)&&(ground_(nx,ny)!==1||road[I(nx,ny)]))continue;
+  const side=new THREE.Mesh(new THREE.PlaneGeometry(1,.4),bankM);side.position.set(x+.5+dx*.5,-.2,y+.5+dy*.5);side.rotation.y=Math.atan2(dx,dy);ground.add(side);
+  const foam=new THREE.Mesh(new THREE.PlaneGeometry(1,.22),foamM);foam.rotation.set(-Math.PI/2,0,Math.atan2(dx,dy));foam.position.set(x+.5+dx*.61,-.125,y+.5+dy*.61);ground.add(foam)}}
+bake(ground,groundL)}
+buildGround();
+
+// ---- mountains: the game's height field as a single mesh ----
+const pine=[],leaf=[];
+const hillM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide});
+function buildHills(){empty(hillL);pine.length=leaf.length=0;const S=.125,ok=(i,j)=>verge(i,j)||(inb(i,j)&&hills.has(I(i,j))),pos=[],col=[],idx=[],id=new Map(),color=new THREE.Color();
+ const V=(gx,gy)=>{const k=gx+','+gy;let v=id.get(k);if(v)return v;
+  const wx=gx*S+(hash(gx,gy+31)-.5)*.05,wy=gy*S+(hash(gy+17,gx)-.5)*.05,tx=Math.floor(gx*S),ty=Math.floor(gy*S),
+   open=[[0,0],[-1,0],[0,-1],[-1,-1]].every(d=>ok(gx%8?tx:tx+d[0],gy%8?ty:ty+d[1])),h=open?hillH(wx,wy):0,r=vnoise(wx*3.1+11,wy*3.1+5);
+  v={i:pos.length/3,h,p:[wx,h/19.6-.01,wy]};id.set(k,v);pos.push(...v.p);
+  color.setHex(hexMix(hexMix(hexMix(r>.55?0x5b8a40:0x50803a,0x6f7a4a,(h-22)/18),r>.5?0x8d867a:0x756d62,(h+r*22-44)/18),0xf0f3f7,(h+r*34-92)/16));col.push(color.r,color.g,color.b);return v};
+ const tiles=new Set();for(const i of hills.keys()){const x=i%N,y=(i/N)|0;for(let j=-1;j<2;j++)for(let k=-1;k<2;k++)if(inb(x+k,y+j))tiles.add(I(x+k,y+j))}
+ for(const i of tiles){const x=i%N,y=(i/N)|0;for(let gy=y*8;gy<y*8+8;gy++)for(let gx=x*8;gx<x*8+8;gx++){const a=V(gx,gy),b=V(gx+1,gy),q=V(gx+1,gy+1),d=V(gx,gy+1);
+   if(Math.max(a.h,b.h,q.h,d.h)<.6)continue;idx.push(a.i,q.i,b.i,a.i,d.i,q.i);
+   const r=hash(gx+5,gy+9);if(a.h>2&&a.h<46&&r<.14*(1-a.h/50))(hash(gx+2,gy+3)<.75?pine:leaf).push({x:a.p[0],y:a.p[1],z:a.p[2],s:.7+hash(gx+7,gy+1)*.5})}}
+ if(idx.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
+  const m=new THREE.Mesh(g,hillM);m.castShadow=m.receiveShadow=true;hillL.add(m)}}
+buildHills();
+
+// ---- trees: one instanced mesh per part, however many trees there are ----
+// wind: bend each plant in the vertex shader, more the higher above its own root
+const wind={value:0};
+function windy(m,bend){const w=m.clone();w.onBeforeCompile=sh=>{sh.uniforms.uTime=wind;
+ sh.vertexShader='uniform float uTime;attribute vec3 aBase;\n'+sh.vertexShader.replace('#include <project_vertex>',
+ `vec4 mvPosition=instanceMatrix*vec4(transformed,1.0);
+ float gust=sin(uTime*1.7+aBase.x*.6+aBase.z*.45)+.45*sin(uTime*3.3+aBase.x*2.1+aBase.z*1.3),lift=max(mvPosition.y-aBase.y,0.0);
+ mvPosition.x+=gust*lift*${bend.toFixed(3)};mvPosition.z+=gust*lift*${(bend*.5).toFixed(3)};
+ mvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`)};
+ w.customProgramCacheKey=()=>'wind'+bend;return w}
+function plant(proto,spots,bend=.07,into=plantL){if(!spots.length)return;proto.updateMatrixWorld(true);const q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),m=new THREE.Matrix4();
+ proto.traverse(o=>{if(!o.isMesh||o.material.transparent)return;const geo=o.geometry.clone();geo.setAttribute('aBase',new THREE.InstancedBufferAttribute(new Float32Array(spots.flatMap(p=>[p.x,p.y,p.z])),3));
+  const im=new THREE.InstancedMesh(geo,windy(o.material,bend),spots.length);
+  spots.forEach((p,i)=>{m.compose(new THREE.Vector3(p.x,p.y,p.z),q.setFromAxisAngle(up,i*2.4),new THREE.Vector3(p.s,p.s,p.s)).multiply(o.matrixWorld);im.setMatrixAt(i,m)});
+  im.castShadow=bend<.2;into.add(im)})}
+const protos={},proto=(k,make)=>protos[k]||(protos[k]=make());
+function buildPlants(){empty(plantL);
+plant(S3.slopeTree(1),pine);plant(S3.slopeTree(0),leaf);
+const kinds={};for(const[i,k]of trees){const x=i%N,y=(i/N)|0;(kinds[k]=kinds[k]||[]).push({x:x+.3+hash(x,y)*.4,y:0,z:y+.3+hash(y,x)*.4,s:.2+hash(x+2,y+8)*.08})}
+for(const k in kinds)plant(proto(k,()=>S3.buildTree(k)),kinds[k]);
+
+// grass tufts and flowers on open grass
+{const tufts=[],blooms={'#ffffff':[],'#ffd24a':[],'#ff8fb3':[]},cols=Object.keys(blooms);
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!verge(x,y)||trees.has(I(x,y)))continue;
+  for(let k=0;k<3;k++)if(hash(x*5+k,y*7)<.6)tufts.push({x:x+.1+hash(x+k,y)*.8,y:0,z:y+.1+hash(x,y+k)*.8,s:.7+hash(k+x,y+3)*.7});
+  if(hash(x+9,y+4)<.16)for(let k=0;k<4;k++)blooms[cols[(hash(x,y+31)*3)|0]].push({x:x+.3+hash(x+k,y+8)*.4,y:0,z:y+.3+hash(x+8,y+k)*.4,s:1})}
+ const tuft=new THREE.Group(),blade=S3.M(0x5f9a3e,.9);
+ for(const[dx,dz,h]of[[0,0,.13],[.035,.02,.09],[-.03,.025,.1]]){const m=new THREE.Mesh(new THREE.ConeGeometry(.018,h,4),blade);m.position.set(dx,h/2,dz);tuft.add(m)}
+ plant(tuft,tufts,.35);
+ for(const col of cols){const f=new THREE.Group(),stem=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.11,4),blade),head=new THREE.Mesh(new THREE.IcosahedronGeometry(.028,0),S3.M(new THREE.Color(col).getHex(),.7));
+  stem.position.y=.055;head.position.y=.12;f.add(stem,head);plant(f,blooms[col],.3)}}}
+buildPlants();
+
+// ---- buildings ----
+const town=new THREE.Group();
+function place(spec,cx,cz,into=town){const g=S3.buildB(spec,true);if(spec.x3)spec.x3(g);
+ g.add(S3.at(S3.rbox(spec.w+.06,.09,spec.d+.06,.01,S3.M(0x8d877c,.9)),spec.w/2,0,spec.d/2));
+ const root=new THREE.Group();g.position.set(-spec.w/2,0,-spec.d/2);root.add(g);root.scale.setScalar(.65);root.position.set(cx,0,cz);into.add(root);return root}
+const sets={house:S3.BH,shop:S3.BS,apt:S3.BA,tower:S3.BT,station:S3.BST};
+const houses=new Map();
+function buildHouses(){empty(houseL);const g=new THREE.Group();g.userData.throwaway=true;
+ for(const b of blds){const set=sets[b.t];if(!set)continue;const spec=set[b.v%set.length];let p=houses.get(spec);
+  if(!p){p=place(spec,0,0,new THREE.Group());houses.set(spec,p)}
+  const q=p.clone();q.traverse(o=>{if(o.isMesh)o.geometry=o.geometry.clone()});q.position.set(b.x+1,0,b.y+1);g.add(q)}
+ bake(g,houseL)}
+buildHouses();
+const chapters=[...(c04+n04).matchAll(/id:'(c\d)'[^\n]*?name:'(\w+)'[^\n]*?col:'(#\w+)'[^\n]*?cx:([\d.]+),cy:([\d.]+)/g)];
+const spec={c1:'school',c2:'bank',c3:'tower'},labels=[];
+for(const[,id,name,col,cx,cy]of chapters){place(S3.LM_SPEC[spec[id]],+cx,+cy);labels.push([name,col,+cx,+cy,id])}
+const wood=S3.M(0xb58b52,.8),slab=S3.M(0xbfb8a6,.9);
+for(let i=0;i<6;i++){const x=21.5+(i%3)*4,z=i<3?18.5:22.5;for(const dx of[-.6,.6])for(const dz of[-.6,.6])town.add(S3.at(S3.rbox(.08,1.1,.08,.01,wood),x+dx,0,z+dz));for(const h of[.45,.95])town.add(S3.at(S3.rbox(1.3,.07,1.3,.01,slab),x,h,z))}
+const stadium=S3.buildStadium();stadium.scale.setScalar(.65);stadium.position.set(6,0,2.9);town.add(stadium);
+bake(town);
+for(const[name,col,x,z,id]of labels){const l=document.createElement('canvas');l.width=256;l.height=64;const g=l.getContext('2d');g.fillStyle=col;g.beginPath();g.roundRect(0,0,256,64,14);g.fill();g.fillStyle='#fff';g.font='800 34px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(name,128,34);
+ const t=new THREE.CanvasTexture(l);t.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,sizeAttenuation:false}));sp.scale.set(.09,.0225,1);sp.position.set(x,3.6,z);sp.userData.id=id;scene.add(sp)}
+
+// ---- mainland: a plain round the city, rising to a big mountain range in the west and north; the east stays open sea ----
+const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+const ridge=(x,z)=>1-Math.abs(2*vnoise(x,z)-1);
+function landH(x,z){const west=smooth((-x-3)/16),north=smooth((-z-9)/16)*smooth((30-x)/14),rise=Math.max(west,north);
+ return rise?rise*(5+11*ridge(x*.11+7,z*.11+3)**2+5*ridge(x*.27,z*.27+9)+2*vnoise(x*.7,z*.7)):0}
+{const X0=-52,Z0=-48,Z1=80,pos=[],col=[],color=new THREE.Color(),woods=[[],[]];
+ const corner=(x,z)=>{const jx=x<0&&z<0||x<-1?(hash(x+90,z+90)-.5)*.6:0,jz=x<-1?(hash(z+40,x+40)-.5)*.6:0;return[x+jx,landH(x,z)-.015,z+jz]};
+ for(let z=Z0;z<Z1;z++)for(let x=X0;x<32;x++){if(!mainland(x,z))continue;
+  const a=corner(x,z),b=corner(x+1,z),c2=corner(x+1,z+1),d=corner(x,z+1);
+  for(const tri of[[a,c2,b],[a,d,c2]]){const h=(tri[0][1]+tri[1][1]+tri[2][1])/3,n=vnoise(x*.45,z*.45),r=hash(x*3+tri[1][0]|0,z+7);
+   if(h<1.2)color.setRGB((90+38*n)/255,(148+36*n)/255,(64+20*n)/255,THREE.SRGBColorSpace);
+   else color.setHex(hexMix(hexMix(hexMix(0x67a049,0x55823f,(h-1.2)/3),r>.5?0x8a867c:0x767167,(h+r*2-5)/3),0xf2f5f8,(h+r*3-11)/2.5));
+   for(const p of tri){pos.push(...p);col.push(color.r,color.g,color.b)}}
+  const h=landH(x+.5,z+.5),clump=vnoise(x*.16+31,z*.16+5);
+  if(h<3.5&&x>X0+20&&z>-30&&z<60&&hash(x+200,z+300)<(clump>.62?.5:.015))woods[hash(x,z+9)<.7?0:1].push({x:x+hash(x,z)*.8,y:landH(x+.4,z+.4)-.05,z:z+hash(z,x)*.8,s:1.5+hash(x+4,z+1)})}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
+ const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.95}));m.receiveShadow=true;scene.add(m);
+ const still=new THREE.Group();scene.add(still);plant(S3.slopeTree(1),woods[0],.07,still);plant(S3.slopeTree(0),woods[1],.07,still)}
+const puff=paint(128,128,g=>{const q=g.createRadialGradient(64,64,0,64,64,64);q.addColorStop(0,'rgba(255,255,255,.85)');q.addColorStop(.55,'rgba(255,255,255,.45)');q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(0,0,128,128)});
+const clouds=[];
+for(let i=0;i<16;i++){const group=new THREE.Group(),a=i*2.4,d=34+hash(i,71)*45;
+ for(let k=0;k<6;k++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:puff,transparent:true,depthWrite:false,opacity:.8}));const w=5+hash(i,k)*6;sp.scale.set(w,w*.55,1);sp.position.set((k-2.5)*2.2,hash(k,i)*1.4,hash(i+k,9)*3);group.add(sp)}
+ group.position.set(16+Math.cos(a)*d,13+hash(i,5)*7,16+Math.sin(a)*d);scene.add(group);clouds.push(group)}
+
+// ---- camera ----
+const camera=new THREE.PerspectiveCamera(35,innerWidth/innerHeight,.1,300);camera.position.set(17,23,48);
+const ctl=new OrbitControls(camera,renderer.domElement);ctl.target.set(11,0,11);ctl.enableDamping=true;ctl.minDistance=4;ctl.maxDistance=50;ctl.maxPolarAngle=1.35;ctl.screenSpacePanning=false;ctl.update();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+renderer.shadowMap.needsUpdate=true;
+// ---- click a chapter building (or its name) to open its lessons in the game ----
+const openUrl=id=>'/play?chapter='+id,hits=[];
+const hit=(id,x,z,w,h)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,w));m.position.set(x,h/2,z);m.userData.id=id;m.updateMatrixWorld();hits.push(m)};
+for(const[,id,name,col,cx,cy]of chapters){hit(id,+cx,+cy,2,3);const a=document.createElement('a');a.href=openUrl(id);a.textContent=name;a.style.background=col;nav.appendChild(a)}
+for(const sp of scene.children)if(sp.isSprite&&sp.userData.id)hits.push(sp);
+hit('s10',6,2.9,3.2,1.4);for(let i=0;i<6;i++)hit('s'+(i+4),21.5+(i%3)*4,i<3?18.5:22.5,1.8,1.2);
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),el=renderer.domElement;
+const aim=e=>{ptr.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(ptr,camera)};
+const under=e=>{aim(e);return ray.intersectObjects(hits,false)[0]?.object.userData.id};
+// ---- building tools ----
+let tool='look',down=null,painting=false,dirty=false,last_=-1,hillsDirty=false,groundDirty=false;
+const history=[],undoBtn=document.getElementById('undo'),floor=new THREE.Plane(new THREE.Vector3(0,1,0),0),spot=new THREE.Vector3();
+const marker=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({transparent:true,opacity:.45,depthWrite:false}));marker.visible=false;scene.add(marker);
+const tileAt=e=>{aim(e);return ray.ray.intersectPlane(floor,spot)?[Math.floor(spot.x),Math.floor(spot.z)]:null};
+const wet=()=>Array.from(terr,(t,i)=>t===1&&!road[i]&&!occ[i]?1:0).join('');
+const nearHill=(x,y)=>[...hills.keys()].some(i=>Math.abs(i%N-x)<5&&Math.abs((i/N|0)-y)<5);
+const store=()=>{try{localStorage.setItem('codelab-city-v1',world.save())}catch(e){info.textContent='Could not save this change.'}undoBtn.disabled=!history.length;dirty=true};
+// a fast drag jumps over squares, so fill in every square between two mouse positions
+let from=null;
+function edit(e){const t=tileAt(e);if(!t)return;const a=from||t,n=Math.max(Math.abs(t[0]-a[0]),Math.abs(t[1]-a[1]),1);from=t;
+ for(let k=1;k<=n;k++)editTile(Math.round(a[0]+(t[0]-a[0])*k/n),Math.round(a[1]+(t[1]-a[1])*k/n))}
+function editTile(x,y){const key=I(x,y);if(key===last_||!world.can(tool,x,y))return;last_=key;
+ const before=world.save(),sea_=wet();world.apply(tool,x,y);history.push(before);if(history.length>60)history.shift();
+ if(wet()!==sea_)groundDirty=true;if(nearHill(x,y))hillsDirty=true;store()}
+function undo(){const j=history.pop();if(!j)return;const sea_=wet();world.restore(j);if(wet()!==sea_)groundDirty=true;hillsDirty=true;store()}
+function rebuild(){dirty=false;paintGround();tex.needsUpdate=true;if(groundDirty)buildGround();if(hillsDirty)buildHills();groundDirty=hillsDirty=false;buildPlants();buildHouses();renderer.shadowMap.needsUpdate=true}
+function hover(e){if(tool==='look'){marker.visible=false;el.style.cursor=under(e)?'pointer':'grab';return}
+ el.style.cursor='crosshair';const t=tileAt(e),n=tool==='house'?2:1;marker.visible=!!t&&inb(t[0],t[1]);if(!marker.visible)return;
+ marker.position.set(t[0]+n/2,.06,t[1]+n/2);marker.scale.set(n,1,n);marker.material.color.set(world.can(tool,t[0],t[1])?0x6eeb6e:0xf05046)}
+function pick(name){tool=name;for(const b of document.querySelectorAll('#tools [data-t]'))b.setAttribute('aria-pressed',b.dataset.t===name);
+ ctl.mouseButtons={LEFT:name==='look'?THREE.MOUSE.ROTATE:null,MIDDLE:THREE.MOUSE.ROTATE,RIGHT:THREE.MOUSE.PAN};marker.visible=false}
+for(const b of document.querySelectorAll('#tools [data-t]')){b.onclick=()=>pick(b.dataset.t);if(!world.readable&&b.dataset.t!=='look')b.disabled=true}
+undoBtn.onclick=undo;
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}else if(e.key==='Escape')pick('look')});
+el.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(tool==='look'){down=[e.clientX,e.clientY];return}painting=true;last_=-1;from=null;edit(e)});
+addEventListener('pointerup',e=>{painting=false;const id=tool==='look'&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5&&under(e);down=null;if(id)location.href=openUrl(id)});
+el.addEventListener('pointermove',e=>{if(painting&&tool!=='house')edit(e);hover(e)});
+
+let frames=0,last=performance.now();
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+renderer.setAnimationLoop(t=>{if(dirty)rebuild();if(!calm)wind.value=t/1000;ripple.offset.set(t*.000012,t*.000007);for(const g of clouds){g.position.x+=.004;if(g.position.x>100)g.position.x=-68}
+ ctl.target.x=THREE.MathUtils.clamp(ctl.target.x,-4,36);ctl.target.z=THREE.MathUtils.clamp(ctl.target.z,-4,36);ctl.update();camera.position.y=Math.max(camera.position.y,landH(camera.position.x,camera.position.z)+3);camera.lookAt(ctl.target);renderer.render(scene,camera);frames++;
+ if(t-last>1000){const r=renderer.info.render;info.textContent=`3D preview · ${tool==='look'?'drag to turn, right-drag to move, wheel to zoom':'click or drag to build, middle-drag to turn, Esc to stop'}${world.readable?'':' · your saved city is in an older format, so building is off'} · ${Math.round(frames*1000/(t-last))} fps · ${r.calls} draw calls · ${Math.round(r.triangles/1000)}k triangles`;frames=0;last=t}});
+}catch(e){info.textContent='The 3D preview failed to load: '+e.message;console.error(e)}
+</script></body></html>
