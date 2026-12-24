@@ -7,10 +7,11 @@ function genStart(){
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const dx=(x-6)/4.6,dy=(y-26)/3.3;if(dx*dx+dy*dy<1+(hash(x,y)-0.5)*0.6)terr[I(x,y)]=1}
  for(let y=PY0;y<=PY1;y++)for(let x=PX0;x<=PX1;x++)terr[I(x,y)]=2;
  road[I(12,13)]=1;for(let x=3;x<=29;x++)road[I(x,14)]=1;
- [[0,7,2],[1,7,3],[2,7,1],[0,8,3],[1,8,4],[2,8,2],[0,9,1],[1,9,2],[3,8,1],[16,2,2],[17,2,3],[17,3,4],[16,3,2],[18,3,2],[17,4,1]].forEach(([x,y,l])=>hills.set(I(x,y),l));
+ rebuildOcc();
+ [[0,7,7,10,3,9],[0,0,0,6,0,3],[15,0,19,7,17,3]].forEach(([x0,y0,x1,y1,px,py])=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=I(x,y);if(terr[i]===0&&!road[i]&&!occ[i])hills.set(i,Math.max(1,Math.min(4,Math.round(4.3-Math.hypot(x-px,y-py)*0.55+hash(x,y)-0.5))))}});
  rebuildOcc();
  [['house',1,11],['house',8,11],['house',19,11],['house',30,11],['house',28,11],['house',1,16],['house',3,16],['apt',5,16],['house',8,16],['shop',10,16],['house',13,16],['tower',33,16],['house',31,16]].forEach(b=>tryPlace(b[0],b[1],b[2]));
- for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!free(x,y))continue;const n=vnoise(x*0.22+9,y*0.22);const pr=0.06+(n>0.6?0.36:0);if(hash(x*3+1,y*5+2)<pr){const r=hash(x+50,y+70),k=vnoise(x*0.3,y*0.3+40)>0.62?(r<0.6?'y':'o'):(r<0.78?'g':r<0.92?'y':'o');trees.set(I(x,y),hash(x+7,y+11)<0.2?'p':hash(x+13,y+5)<0.35&&k==='g'?'w':k)}}
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!free(x,y))continue;const n=vnoise(x*0.22+9,y*0.22);const pr=n>0.6?0.55:0.035;if(hash(x*3+1,y*5+2)<pr){const r=hash(x+50,y+70),k=vnoise(x*0.3,y*0.3+40)>0.62?(r<0.6?'y':'o'):(r<0.78?'g':r<0.92?'y':'o');trees.set(I(x,y),hash(x+7,y+11)<0.2?'p':hash(x+13,y+5)<0.35&&k==='g'?'w':k)}}
 }
 // ---------- save / undo ----------
 let undo=[];
@@ -32,7 +33,7 @@ function bake(){
   let col,n=12,sp=GRS;
   if(t===1){col=WA[hash(x,y)<0.5?0:1];n=7;sp=[WA2];waterList.push([x,y])}
   else if(t===3){col=SD[(x+y)%3];n=4;sp=['#d4b880']}
-  else if(t===2){col=PLA[(x+y)%2];n=5;sp=['#c3b284'];if(inDirt(x,y)){col=(x+y)%2?'#c2a370':'#b8996a';n=10;sp=['#9c8052','#d6bb88','#a88b5c']}}
+  else if(t===2){const lawn=vnoise(x*0.7+2,y*0.7)>0.52;col=lawn?GRN[1]:'#cbc6ba';n=lawn?12:5;sp=lawn?GRS:['#bdb8ac','#d6d2c8'];if(inDirt(x,y)){col=(x+y)%2?'#c2a370':'#b8996a';n=10;sp=['#9c8052','#d6bb88','#a88b5c']}}
   else{const nz=vnoise(x*0.33,y*0.33);col=nz<0.38?GRN[0]:nz<0.64?GRN[1]:GRN[2]}
   if(r){col=t===1?PLK:ROAD;n=t===1?0:9;sp=[ROAD2]}
   fillPoly(c,pts,col);

@@ -1,7 +1,8 @@
 // ---- buildings ----
 const HP=19.6,hu=p=>p/HP;
 const GLS=M(0x7cc0e6,.12),GLS2=M(0x5aa0d0,.12),WHT=M(0xffffff,.6);
-function buildB(o,noSh){const g=new THREE.Group(),w=o.w,d=o.d,H=hu(o.h),rise=hu(o.rise||0),wm=M(o.wall,.75),wd=new THREE.Color(o.wall).multiplyScalar(.7),fm=M(o.frame||'#ffffff',.6);
+const dull=h=>{const c=new THREE.Color(h),k={};c.getHSL(k);return'#'+c.setHSL(k.h,k.s*.62,k.l*.95).getHexString()};
+function buildB(o,noSh){o={...o,wall:o.wall&&dull(o.wall),roof:o.roof&&dull(o.roof),roofc:o.roofc&&dull(o.roofc)};const g=new THREE.Group(),w=o.w,d=o.d,H=hu(o.h),rise=hu(o.rise||0),wm=M(o.wall,.75),wd=new THREE.Color(o.wall).multiplyScalar(.7),fm=M(o.frame||'#ffffff',.6);
  g.add(at(rbox(w,H,d,.03,wm),w/2,0,d/2));
  g.add(at(rbox(w+.025,hu(2.2),d+.025,.01,M(wd,.8)),w/2,0,d/2));
  const wz=(x,y0,hh,ww,z,gl)=>{const sg=z<d/2?-1:1;g.add(at(rbox(ww+.05,hh+.05,.02,.008,fm),x,y0-.025,z+sg*.004));g.add(at(rbox(ww,hh,.03,.008,gl||GLS),x,y0,z+sg*.012))};
@@ -61,7 +62,7 @@ function wrapRot(g,w,d,h,rot){
  for(let k=0;k<3;k++){const sp=new THREE.Shape();const e=k*.1;sp.moveTo(sw/2,-sd/2);sp.lineTo(sw/2+sl+e,-sd/2+.25-e);sp.lineTo(sw/2+sl+e,sd/2+.25+e);sp.lineTo(sw/2,sd/2);sp.closePath();
   const m=new THREE.Mesh(new THREE.ShapeGeometry(sp),new THREE.MeshBasicMaterial({color:0x1a1430,transparent:true,opacity:.09,depthWrite:false}));m.rotation.x=Math.PI/2;m.position.y=.003+k*.0005;root.add(m)}
  return{root,sw,sd,sl}}
-function bsprite(o,rot){rot=rot||0;const g=buildB(o,true);if(o.x3)o.x3(g);const{root,sw,sd,sl}=wrapRot(g,o.w,o.d,o.h,rot);
+function bsprite(o,rot){rot=rot||0;const g=buildB(o,true);if(o.x3)o.x3(g);g.add(at(rbox(o.w+.06,.09,o.d+.06,.01,M(0x8d877c,.9)),o.w/2,0,o.d/2));if(o.kind==='flat')for(let y=10;y<o.h-4;y+=10)g.add(at(rbox(o.w+.03,.025,o.d+.03,.005,M(0xd8d3c8,.8)),o.w/2,hu(y),o.d/2));const{root,sw,sd,sl}=wrapRot(g,o.w,o.d,o.h,rot);
  const rise=o.rise||0,top=o.top||0,px=Math.ceil((sw+sd)*8)+14,py=Math.ceil(o.h+rise+top+(sw+sd)*4)+18,W=px+Math.ceil((sw+sd)*8+sl*16)+14,H=py+Math.ceil((sw+sd)*4)+16;
  const cv=vshot(W,H,px,py,root);return{cv,ax:px,ay:py,w:sw,d:sd,centered:true}}
 const BH=[

@@ -35,7 +35,7 @@ const _mc=document.createElement('canvas').getContext('2d');
 const tw=t=>{_mc.font='700 7px Inter,system-ui,sans-serif';return _mc.measureText(t).width};
 
 // ---------- palette ----------
-const GRN=['#51a036','#5aa83c','#63b243'],GRS=['#79c657','#478f32','#6fbf4e','#8bd466'];
+const GRN=['#5c8a45','#628f49','#69964f'],GRS=['#7aa45c','#4f7a3a','#739e55','#86ab66'];
 const WA=['#2f8fd8','#2c87cd'],WA2='#2a80c6',SPK='#eaf7ff',FOAM='#9bd6f7';
 const PLA=['#e0d2ab','#d5c698'],SD=['#e6d2a8','#d9c598','#e8d6b8'],ROAD='#8d8f98',ROAD2='#7f818a',CURB='#b9bbc4',PLK='#b58b52',PLK2='#8d6a3a';
 // ---------- sprites ----------

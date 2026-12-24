@@ -1,4 +1,4 @@
-const TP={g:[0x3f9a3a,0x5cb84a,0x8ede6e],w:[0x3f9a3a,0x5cb84a,0x8ede6e],y:[0xc9a81e,0xe6c83a,0xf6e57a],o:[0xcc6a22,0xee8f35,0xffbb6a],r:[0xb83a22,0xe05a38,0xf58a68],p:[0x1f6a44,0x2f8f58,0x58bd7e]};
+const TP={g:[0x3d6b34,0x55843f,0x759f55],w:[0x44703a,0x5b8a48,0x7ba35c],y:[0x6f7d36,0x8d9844,0xaab25e],o:[0x7a6a34,0x977f3e,0xb59a56],r:[0x6e5a38,0x8a6f44,0xa4885a],p:[0x24513a,0x346b4b,0x4d8763]};
 function lumpGeo(r,seed){const g=new THREE.IcosahedronGeometry(r,3),p=g.attributes.position,v=new THREE.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const n=1+.09*Math.sin(v.x*5+seed)*Math.cos(v.y*4+seed*1.7)+.06*Math.sin(v.z*6+seed*.6);v.multiplyScalar(n);p.setXYZ(i,v.x,v.y,v.z)}g.computeVertexNormals();return g}
 function buildTree(kind){const g=new THREE.Group(),pal=TP[kind]||TP.g;const bark=M(0x8a5e38,.9);
  const tr=new THREE.Mesh(new THREE.CylinderGeometry(.13,.3,kind==='p'?1.1:1.7,12),bark);tr.position.y=kind==='p'?.55:.85;g.add(tr);
