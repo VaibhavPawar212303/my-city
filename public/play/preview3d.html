@@ -266,15 +266,22 @@ function poleAt(x,y,across){const roadHere=(a,b)=>roadAt(a,b),sx=across?0:-1,sy=
  if(!roadHere(x,y)||(across?x:y)%3||roadHere(x+sx,y+sy)||inb(x+sx,y+sy)&&terr[I(x+sx,y+sy)]===1)return null;
  if(!(across?roadHere(x-1,y)||roadHere(x+1,y):roadHere(x,y-1)||roadHere(x,y+1)))return null;
  return across?[x+.2,y-.02]:[x-.02,y+.2]}
-function buildPoles(){poleL.children.forEach(o=>o.geometry.dispose());poleL.clear();const g=new THREE.Group(),wires=[];g.userData.throwaway=true;
+// a sagging wire from [x,y,z] to [x,y,z]
+const strand=(out,a,b,sag)=>{for(let k=0;k<8;k++)for(const t of[k/8,(k+1)/8])out.push(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-sag*4*t*(1-t),a[2]+(b[2]-a[2])*t)};
+function buildPoles(){poleL.children.forEach(o=>o.geometry.dispose());poleL.clear();const g=new THREE.Group(),wires=[],poles=[];g.userData.throwaway=true;
  const box=(w,h,d,x,y,z,m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.set(x,y,z);g.add(q)};
  for(const across of[true,false])for(let y=0;y<N;y++)for(let x=0;x<N;x++){const a=poleAt(x,y,across);if(!a)continue;
   box(.03,.85,.03,a[0],.425,a[1],woodM);
   for(const h of[.8,.72])box(across?.02:.16,.018,across?.16:.02,a[0],h,a[1],armM);
-  // join to the next pole along, spanning a side road if one took its place
-  let b=null;for(let k=1;k<=6&&!b;k++){const u=across?x+k:x,v=across?y:y+k;if(!roadAt(u,v))break;if(k%3===0)b=poleAt(u,v,across)}
-  if(!b)continue;
-  for(const off of[-.065,.065])for(let k=0;k<8;k++)for(const t of[k/8,(k+1)/8])wires.push(a[0]+(b[0]-a[0])*t+(across?0:off),.81-.07*4*t*(1-t),a[1]+(b[1]-a[1])*t+(across?off:0))}
+  poles.push(a)}
+ // join the poles by the shortest links, so runs carry on round corners and past gaps
+ const root=poles.map((_,i)=>i),find=i=>root[i]===i?i:root[i]=find(root[i]),links=[];
+ poles.forEach((a,i)=>poles.forEach((b,j)=>{const d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(j>i&&d<=7)links.push([d,i,j])}));
+ for(const[d,i,j]of links.sort((a,b)=>a[0]-b[0])){if(find(i)===find(j))continue;root[find(i)]=find(j);const a=poles[i],b=poles[j],ux=(b[1]-a[1])/d*.065,uz=(a[0]-b[0])/d*.065;
+  for(const k of[-1,1])strand(wires,[a[0]+ux*k,.81,a[1]+uz*k],[b[0]+ux*k,.81,b[1]+uz*k],.07)}
+ // and one wire from the nearest pole into each house; its end is hidden inside the walls
+ for(const b of blds){const set=sets[b.t];if(!set)continue;const x=b.x+1,z=b.y+1,far=a=>Math.hypot(a[0]-x,a[1]-z),a=poles.reduce((m,q)=>!m||far(q)<far(m)?q:m,null);
+  if(a&&far(a)<=6)strand(wires,[a[0],.72,a[1]],[x,new THREE.Box3().setFromObject(houses.get(set[b.v%set.length])).max.y*.55,z],.05)}
  const post=(x,z)=>box(.025,.62,.025,x,.31,z,armM),head=(x,z,dx,dz)=>{box(dx?.14:.018,.018,dz?.14:.018,x+dx*.07,.62,z+dz*.07,armM);box(.06,.025,.06,x+dx*.15,.605,z+dz*.15,lampM)};
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!roadAt(x,y))continue;const d=divided(x,y);
   if(d){const ax=d==='x';box(ax?1:.07,.035,ax?.07:1,x+.5,.02,y+.5,kerbM);if((ax?x:y)%2)continue;post(x+.5,y+.5);for(const k of[-1,1])head(x+.5,y+.5,ax?0:k,ax?k:0);continue}
