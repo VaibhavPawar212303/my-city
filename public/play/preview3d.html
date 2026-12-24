@@ -105,6 +105,11 @@ const PX=32,cv=document.createElement('canvas');cv.width=cv.height=N*PX;const c=
 const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x*PX,y*PX,w*PX,h*PX)};
 const roadAt=(x,y)=>inb(x,y)&&road[I(x,y)];
 const ground_=(x,y)=>occ[I(x,y)]&&terr[I(x,y)]===1?0:terr[I(x,y)];
+// ---- tunnel road: the row where the western mountain is easiest to reach from the city's roads ----
+const TY=(()=>{let best=-1,score=-1e9;for(let y=0;y<32;y++){let x=0;while(x<32&&verge(x,y))x++;if(!roadAt(x,y))continue;
+  let n=0;for(let k=0;k<32;k++)n+=road[I(k,y)];if(n-x>score){score=n-x;best=y}}
+ if(best>=0)for(let x=0;!road[I(x,best)];x++){road[I(x,best)]=1;trees.delete(I(x,best))}
+ return best})(),GATE=TY<0?-1:I(0,TY),PORT=-7;
 // each building faces the nearest road within 3 squares, south first; paths = the squares its path crosses
 const SIDES=[[0,1],[1,0],[-1,0],[0,-1]],links_=new Map(),paths=new Set();
 function connect(){links_.clear();paths.clear();
@@ -126,7 +131,7 @@ function paintGround(){connect();for(let y=0;y<N;y++)for(let x=0;x<N;x++){const 
  const nz=0;
  if(t===0&&!r)for(let k=0;k<14;k++)box(x+hash(x*9+k,y)*.94,y+hash(x,y*9+k)*.94,.06,.06,k%2?'#80bb5c':'#5a913f');
  if(r){const P='#bdb8ab',K='#8f8a7e';
-  for(const[dx,dy]of[[0,-1],[0,1],[-1,0],[1,0]])if(!roadAt(x+dx,y+dy)){dy?box(x,y+(dy>0?.8:0),1,.2,P):box(x+(dx>0?.8:0),y,.2,1,P);dy?box(x,y+(dy>0?.8:.17),1,.03,K):box(x+(dx>0?.8:.17),y,.03,1,K)}
+  for(const[dx,dy]of[[0,-1],[0,1],[-1,0],[1,0]])if(!roadAt(x+dx,y+dy)&&!(I(x,y)===GATE&&dx<0)){dy?box(x,y+(dy>0?.8:0),1,.2,P):box(x+(dx>0?.8:0),y,.2,1,P);dy?box(x,y+(dy>0?.8:.17),1,.03,K):box(x+(dx>0?.8:.17),y,.03,1,K)}
   for(const sx of[-1,1])for(const sy of[-1,1])if(!(roadAt(x+sx,y)&&roadAt(x,y+sy)&&roadAt(x+sx,y+sy)))box(x+(sx>0?.8:0),y+(sy>0?.8:0),.2,.2,P)}
  if(r&&t!==1){const h=roadAt(x-1,y)||roadAt(x+1,y),v=roadAt(x,y-1)||roadAt(x,y+1);
   if(h&&!v)box(x+.3,y+.47,.4,.06,'#efe6c8');else if(v&&!h)box(x+.47,y+.3,.06,.4,'#efe6c8')}
@@ -256,7 +261,7 @@ const looks=()=>({shirt:any(['#b9473f','#2d5f94','#d99a2b','#3d7d5a','#6e5396','
 const spot4=n=>{const i=n>>2;return[i%N+.5+(n&1?.4:-.4),(i/N|0)+.5+(n&2?.4:-.4)]};
 const links=n=>{const i=n>>2,x=i%N,y=i/N|0,sx=n&1?1:-1,sy=n&2?1:-1,node=(x,y,a,b)=>I(x,y)*4+(a>0?1:0)+(b>0?2:0),out=[];
  if(!roadAt(x,y+sy))out.push(node(x,y,-sx,sy));else if(!(roadAt(x+sx,y)&&roadAt(x+sx,y+sy)))out.push(node(x,y+sy,sx,-sy));
- if(!roadAt(x+sx,y))out.push(node(x,y,sx,-sy));else if(!(roadAt(x,y+sy)&&roadAt(x+sx,y+sy)))out.push(node(x+sx,y,-sx,sy));
+ if(!roadAt(x+sx,y)){if(!(i===GATE&&sx<0))out.push(node(x,y,sx,-sy))}else if(!(roadAt(x,y+sy)&&roadAt(x+sx,y+sy)))out.push(node(x+sx,y,-sx,sy));
  return out};
 const onward=(n,back)=>{const all=links(n),ahead=all.filter(j=>j!==back),list=ahead.length?ahead:all;return list.length?any(list):n};
 function dress(){people.forEach((p,k)=>{const set=(m,c)=>{for(let j=0;j<m.userData.per;j++)m.setColorAt(k*m.userData.per+j,tint.set(c))};
@@ -288,7 +293,7 @@ populate();
 
 // ---- cars: two lanes, keep left; a car only moves on when the next stretch of lane is free ----
 const DIRS=[[1,0],[0,1],[-1,0],[0,-1]],LANE=.15,MAXC=24;
-const open=(i,d)=>roadAt(i%N+DIRS[d][0],(i/N|0)+DIRS[d][1]),step1=(i,d)=>i+DIRS[d][0]+DIRS[d][1]*N;
+const open=(i,d)=>i===GATE&&d===2||roadAt(i%N+DIRS[d][0],(i/N|0)+DIRS[d][1]),step1=(i,d)=>i+DIRS[d][0]+DIRS[d][1]*N;
 // junctions and dead ends take one car at a time, other squares one car per direction
 const laneKey=(i,d)=>[0,1,2,3].filter(k=>open(i,k)).length===2?i+':'+d:'j'+i;
 const turnFrom=(i,d)=>{const back=(d+2)%4,list=[0,1,2,3].filter(k=>k!==back&&open(i,k));return list.length?any(list):back};
@@ -313,14 +318,36 @@ let roadList=[];
 // after a road edit, cars it doesn't touch carry on as they were; the others are replaced
 const intact=(i,d1,d2,key)=>road[i]&&laneKey(i,d1)===key&&open(i,d2);
 function populateCars(){roadList=[];road.forEach((r,i)=>r&&roadList.push(i));const want=Math.min(MAXC,Math.ceil(roadList.length/5));held.clear();
- for(let k=cars.length-1;k>=0;k--){const c=cars[k];if(k>=want||!intact(c.i,c.d1,c.d2,c.key)||!c.route.every(r=>intact(r.i,r.d1,r.d2,r.key))){scene.remove(c.obj);cars.splice(k,1)}
+ for(let k=cars.length-1;k>=0;k--){const c=cars[k];
+  if(c.out){if(k<want&&road[GATE]&&c.route.every(r=>intact(r.i,r.d1,r.d2,r.key))){for(const q of c.route)held.set(q.key,c)}else{scene.remove(c.obj);cars.splice(k,1)}continue}
+  if(k>=want||!intact(c.i,c.d1,c.d2,c.key)||!c.route.every(r=>intact(r.i,r.d1,r.d2,r.key))){scene.remove(c.obj);cars.splice(k,1)}
   else for(const q of[c,...c.route])held.set(q.key,c)}
- while(cars.length<want){const c={obj:carModel(cars.length%6),speed:.55+Math.random()*.2};if(!park(c))break;scene.add(c.obj);cars.push(c)}}
+ while(cars.length<want){const c={obj:carModel(cars.length%6),speed:.55+Math.random()*.2};
+  if(road[GATE]&&cars.length%3===1){Object.assign(c,{out:{way:'wait',t:cars.length*.8},route:[]});c.obj.visible=false}else if(!park(c))break;scene.add(c.obj);cars.push(c)}}
 // never enter a junction without also holding the way out of it, so two cars can't block each other in the middle
-function reserve(c){const route=[];let i=step1(c.i,c.d2),d=c.d2;
- while(route.length<20){const d2=turnFrom(i,d),key=laneKey(i,d),who=held.get(key);if(who&&who!==c)return;route.push({i,d1:d,d2,key});if(key[0]!=='j')break;i=step1(i,d2);d=d2}
+function reserve(c){reserveFrom(c,step1(c.i,c.d2),c.d2)}
+function reserveFrom(c,i,d){const route=[];
+ while(route.length<20){const d2=turnFrom(i,d),key=laneKey(i,d),who=held.get(key);if(who&&who!==c)return;route.push({i,d1:d,d2,key});if(key[0]!=='j'||i===GATE&&d2===2)break;i=step1(i,d2);d=d2}
  for(const r of route)held.set(r.key,c);c.route=route}
-function drive(dt){for(const c of cars){let s1=c.s+dt*c.speed;
+// past the gate tile cars are on the tunnel road: x runs from 0 at the city edge to PORT at the mouth
+const at_=(c,x,west)=>{c.obj.position.set(x,0,TY+.5+(west?LANE:-LANE));c.obj.rotation.y=west?Math.PI:0;c.obj.visible=x>PORT-.4};
+function tunnel(c,dt){const o=c.out;
+ if(o.way==='wait'){o.t-=dt;if(o.t>0||cars.some(q=>q!==c&&q.out&&q.out.way==='in'&&q.out.x<PORT+.4))return;o.way='in';o.x=PORT-.6}
+ const west=o.way==='out';
+ // stay a car's length behind the one in front
+ let x=o.x+(west?-1:1)*dt*c.speed*1.6;
+ for(const q of cars)if(q!==c&&q.out&&q.out.way===o.way){const gap=(q.out.x-o.x)*(west?-1:1);if(gap>0)x=west?Math.max(x,Math.min(o.x,q.out.x+.75)):Math.min(x,Math.max(o.x,q.out.x-.75))}
+ if(!west&&x>-.4&&!c.route.length){c.i=GATE-1;reserveFrom(c,GATE,0);if(!c.route.length)x=Math.max(o.x,-.4)}
+ o.x=x;
+ if(west&&x<=PORT-.6){o.way='wait';o.t=1+Math.random()*6}
+ else if(!west&&x>=0&&c.route.length){const r=c.route.shift();c.out=null;c.obj.visible=true;Object.assign(c,{i:r.i,d1:r.d1,d2:r.d2,key:r.key,s:x,wait:0});path(c);return}
+ at_(c,o.x,west);if(o.way==='wait')c.obj.visible=false}
+function drive(dt){for(const c of cars){if(c.out){tunnel(c,dt);continue}
+  let s1=c.s+dt*c.speed;
+  if(c.i===GATE&&c.d2===2){ // leaving: wait only if the last car out is still at the mouth of the city
+   if(s1>.6&&cars.some(q=>q.out&&q.out.way==='out'&&q.out.x>-.8))s1=Math.max(c.s,.6);
+   if(s1>=1){release(c);c.route=[];c.out={way:'out',x:1-s1};at_(c,c.out.x,true);continue}
+   c.s=s1;path(c);continue}
   if(s1>=.6&&!c.route.length&&open(c.i,c.d2))reserve(c);
   if(!c.route.length&&s1>.6){s1=Math.max(c.s,.6);c.wait+=dt;if(c.wait>20){release(c);park(c);continue}}else c.wait=0;
   if(s1>=1&&c.route.length){const r=c.route.shift();if(c.key!==r.key&&!c.route.some(q=>q.key===c.key))held.delete(c.key);Object.assign(c,{i:r.i,d1:r.d1,d2:r.d2,key:r.key});s1-=1}
@@ -331,9 +358,11 @@ populateCars();
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
 const ridge=(x,z)=>1-Math.abs(2*vnoise(x,z)-1);
 function landH(x,z){const west=smooth((-x-3)/16),north=smooth((-z-9)/16)*smooth((30-x)/14),rise=Math.max(west,north);
- return rise?rise*(5+11*ridge(x*.11+7,z*.11+3)**2+5*ridge(x*.27,z*.27+9)+2*vnoise(x*.7,z*.7)):0}
+ const h=rise?rise*(5+11*ridge(x*.11+7,z*.11+3)**2+5*ridge(x*.27,z*.27+9)+2*vnoise(x*.7,z*.7)):0,off=Math.abs(z-TY-.5);
+ if(TY<0||x>=0||off>2.6)return h;
+ return x>PORT-.5?h*smooth((off-1.2)/1.4):off<=1.6?Math.max(h,5):off<=2.6?Math.max(h,3):h}
 {const X0=-52,Z0=-48,Z1=80,pos=[],col=[],color=new THREE.Color(),woods=[[],[]];
- const corner=(x,z)=>{const jx=x<0&&z<0||x<-1?(hash(x+90,z+90)-.5)*.6:0,jz=x<-1?(hash(z+40,x+40)-.5)*.6:0;return[x+jx,landH(x,z)-.015,z+jz]};
+ const corner=(x,z)=>{if(TY>=0&&x<0&&Math.abs(z-TY-.5)<2.6)return[x,landH(x,z)-.015,z];const jx=x<0&&z<0||x<-1?(hash(x+90,z+90)-.5)*.6:0,jz=x<-1?(hash(z+40,x+40)-.5)*.6:0;return[x+jx,landH(x,z)-.015,z+jz]};
  for(let z=Z0;z<Z1;z++)for(let x=X0;x<32;x++){if(!mainland(x,z))continue;
   const a=corner(x,z),b=corner(x+1,z),c2=corner(x+1,z+1),d=corner(x,z+1);
   for(const tri of[[a,c2,b],[a,d,c2]]){const h=(tri[0][1]+tri[1][1]+tri[2][1])/3,n=vnoise(x*.45,z*.45),r=hash(x*3+tri[1][0]|0,z+7);
@@ -341,10 +370,18 @@ function landH(x,z){const west=smooth((-x-3)/16),north=smooth((-z-9)/16)*smooth(
    else color.setHex(hexMix(hexMix(hexMix(0x67a049,0x55823f,(h-1.2)/3),r>.5?0x8a867c:0x767167,(h+r*2-5)/3),0xf2f5f8,(h+r*3-11)/2.5));
    for(const p of tri){pos.push(...p);col.push(color.r,color.g,color.b)}}
   const h=landH(x+.5,z+.5),clump=vnoise(x*.16+31,z*.16+5);
-  if(h<3.5&&x>X0+20&&z>-30&&z<60&&hash(x+200,z+300)<(clump>.62?.5:.015))woods[hash(x,z+9)<.7?0:1].push({x:x+hash(x,z)*.8,y:landH(x+.4,z+.4)-.05,z:z+hash(z,x)*.8,s:1.5+hash(x+4,z+1)})}
+  if(h<3.5&&!(TY>=0&&x>PORT-3&&Math.abs(z-TY)<3)&&x>X0+20&&z>-30&&z<60&&hash(x+200,z+300)<(clump>.62?.5:.015))woods[hash(x,z+9)<.7?0:1].push({x:x+hash(x,z)*.8,y:landH(x+.4,z+.4)-.05,z:z+hash(z,x)*.8,s:1.5+hash(x+4,z+1)})}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.95}));m.receiveShadow=true;scene.add(m);
  const still=new THREE.Group();scene.add(still);plant(S3.slopeTree(1),woods[0],.07,still);plant(S3.slopeTree(0),woods[1],.07,still)}
+if(TY>=0){const Z=TY+.5,stone=S3.M(0xa39b8f,.95),block=(w,h,d,x,y,z,m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.set(x,y,z);q.castShadow=q.receiveShadow=true;scene.add(q)};
+ const strip=paint(64,64,g=>{g.fillStyle='#5d626b';g.fillRect(0,0,64,64);g.fillStyle='#bdb8ab';g.fillRect(0,0,64,13);g.fillRect(0,51,64,13);g.fillStyle='#efe6c8';g.fillRect(19,30,26,4)});
+ strip.wrapS=THREE.RepeatWrapping;strip.repeat.set(-PORT,1);strip.anisotropy=8;
+ const way=new THREE.Mesh(new THREE.PlaneGeometry(-PORT,1).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({map:strip,roughness:.95}));way.position.set(PORT/2,.008,Z);way.receiveShadow=true;scene.add(way);
+ // the dark mouth is solid, so a car is hidden as soon as it drives in
+ block(1.5,.9,1.04,PORT-.75,.45,Z,new THREE.MeshBasicMaterial({color:0x0c0d10}));
+ for(const side of[-.66,.66])block(1.6,1.05,.28,PORT-.75,.52,Z+side,stone);
+ block(1.66,.3,1.72,PORT-.75,1.2,Z,stone);for(const side of[-1.2,1.2])block(.3,1.15,.82,PORT-.12,.57,Z+side,stone);block(.12,.14,1.86,PORT+.08,1.4,Z,S3.M(0x8a8278,.95))}
 const puff=paint(128,128,g=>{const q=g.createRadialGradient(64,64,0,64,64,64);q.addColorStop(0,'rgba(255,255,255,.85)');q.addColorStop(.55,'rgba(255,255,255,.45)');q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(0,0,128,128)});
 const clouds=[];
 for(let i=0;i<16;i++){const group=new THREE.Group(),a=i*2.4,d=34+hash(i,71)*45;
