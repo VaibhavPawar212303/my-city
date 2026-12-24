@@ -50,7 +50,7 @@ function syncAgents(){syncTrains();let rc=0;for(let i=0;i<N*N;i++)rc+=road[i];
 const TOOLS=[
  {id:'pan',label:'Explore',key:'1',hint:'Explore: drag to look around (or arrow keys / WASD). Rotate with the turn buttons or Q / E. Zoom with + / - or the mouse wheel. Click a building to open its chapter.'},
  {id:'move',label:'Move',key:'m',hint:'Move: click a building or tree to pick it up, then click an empty spot to put it down (or drag it there). Esc puts it back. To remove, use Bulldoze.'},
- {id:'road',label:'Road',key:'2',hint:'Road: click or drag to build. Roads cross water as bridges. Cars drive on them.'},
+ {id:'road',label:'Road',key:'2',hint:'Road: click or drag to build. Roads need land: use Bridge to cross water. Cars drive on them.'},
  {id:'bridge',label:'Bridge',key:'b',hint:'Bridge: click or drag across water to build a wooden bridge. You can start on the shore tile next to the water, or connect to an existing road. Cars and people can cross it.'},
  {id:'house',label:'House',key:'3',hint:'House: click an empty grass spot (2 x 2 tiles), one tile away from any road.'},
  {id:'shop',label:'Shop',key:'4',hint:'Shop: click an empty grass spot (2 x 2 tiles). Put it near a road, one tile back.'},
@@ -63,12 +63,12 @@ const TOOLS=[
  {id:'land',label:'Land',key:'9',hint:'Land: click or drag to fill water or sand back in with grass.'},
  {id:'beach',label:'Sand',key:'s',hint:'Sand: click empty grass next to water to place a patch of beach.'},
  {id:'hill',label:'Mountain',key:'h',hint:'Mountain: click empty grass to raise a mountain, click it again to make it taller (4 levels). Remove lowers it one level.'},
- {id:'rail',label:'Rail',key:'r',hint:'Rail: click or drag to lay track. It can cross roads and water. A train runs on any line of 4 tiles or more.'},
+ {id:'rail',label:'Rail',key:'r',hint:'Rail: click or drag to lay track. It needs land, and crosses water only on a bridge. It can cross roads. A train runs on any line of 4 tiles or more.'},
  {id:'station',label:'Station',key:'t',hint:'Station: click empty grass (2 x 2 tiles). Put it beside the track and the train stops there.'},
  {id:'bull',label:'Remove',key:'0',hint:'Remove: click or drag to remove a building, road, bridge, tree, fence, boat or sand. Tip: press X or Delete while pointing at anything to remove it with any tool. Use Land to fill in water.'}];
 let tool='pan',hover=null,stroking=false,changed=false,lastTile=-1,snap=null,held=null,pickSnap=null,pickedPress=false;
 function applyAt(x,y){if(!inb(x,y))return;const i=I(x,y);let ch=false;
- if(tool==='road'){if(terr[i]!==2&&!near(x,y,occ)&&!road[i]&&!hills.has(i)){road[i]=1;trees.delete(i);fences.delete(i);boats.delete(i);ch=true}}
+ if(tool==='road'){if(terr[i]!==2&&terr[i]!==1&&!near(x,y,occ)&&!road[i]&&!hills.has(i)){road[i]=1;trees.delete(i);fences.delete(i);boats.delete(i);ch=true}}
  else if(tool==='bridge'){if(bridgeOk(x,y)&&!road[i]){road[i]=1;boats.delete(i);trees.delete(i);fences.delete(i);ch=true}}
  else if(tool==='boat'){if(terr[i]===1&&!road[i]&&!rail.has(i)&&!boats.has(i)){boats.add(i);ch=true}}
  else if(tool==='fence'){if(free(x,y)&&!trees.has(i)){fences.add(i);ch=true}}
@@ -88,12 +88,12 @@ function applyAt(x,y){if(!inb(x,y))return;const i=I(x,y);let ch=false;
 function placeHeld(x,y){if(held.t==='tree'){trees.set(I(x,y),held.k);held=null;return}for(let j=0;j<2;j++)for(let k=0;k<2;k++)trees.delete(I(x+k,y+j));blds.push({t:held.t,x,y,v:held.v});held=null;rebuildOcc()}
 function cancelHeld(){if(!held)return;if(held.t==='tree'){trees.set(I(held.ox,held.oy),held.k);held=null;dirtyG=dirtyO=true;stats();return}blds.push({t:held.t,x:held.ox,y:held.oy,v:held.v});held=null;rebuildOcc();dirtyG=dirtyO=true;stats()}
 function canHill(x,y){const i=I(x,y);return hills.has(i)?hills.get(i)<4:terr[i]===0&&!road[i]&&!occ[i]&&!fences.has(i)&&!rail.has(i)}
-function canRail(x,y){const i=I(x,y);return !rail.has(i)&&terr[i]!==2&&!occ[i]&&!hills.has(i)}
+function canRail(x,y){const i=I(x,y);return !rail.has(i)&&terr[i]!==2&&(terr[i]!==1||!!road[i])&&!occ[i]&&!hills.has(i)}
 function bridgeOk(x,y){const i=I(x,y);if(road[i])return true;if(terr[i]===1)return true;if(terr[i]!==0||occ[i]||hills.has(i))return false;return[[1,0],[-1,0],[0,1],[0,-1]].some(d=>inb(x+d[0],y+d[1])&&(terr[I(x+d[0],y+d[1])]===1||road[I(x+d[0],y+d[1])]))}
 function hasWaterNb(x,y){return[[1,0],[-1,0],[0,1],[0,-1]].some(d=>inb(x+d[0],y+d[1])&&terr[I(x+d[0],y+d[1])]===1)}
 function canAt(x,y){if(!inb(x,y))return false;const i=I(x,y);
  if(tool==='move'){if(!held)return !!occ[i]||trees.has(i);if(held.t==='tree')return free(x,y)&&!trees.has(i);return fitsBld(x,y)}
- if(tool==='road')return terr[i]!==2&&!near(x,y,occ)&&!hills.has(i);
+ if(tool==='road')return terr[i]!==2&&(terr[i]!==1||!!road[i])&&!near(x,y,occ)&&!hills.has(i);
  if(tool==='bridge')return bridgeOk(x,y);
  if(tool==='rail')return canRail(x,y);
  if(tool==='boat')return terr[i]===1&&!road[i]&&!rail.has(i)&&!boats.has(i);
