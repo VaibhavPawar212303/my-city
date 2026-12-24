@@ -48,18 +48,20 @@ const can=(tool,x,y)=>{if(!inb(x,y))return false;const i=I(x,y);
  if(tool==='house')return fits(x,y);
  if(tool==='tree')return free(x,y)&&!fences.has(i)&&!trees.has(i);
  return !!(occ[i]||rail.has(i)||road[i]||trees.has(i)||hills.has(i))};
+// every hill square that overlaps this one, directly or through others
+const cluster=i=>{const got=new Set([i]),q=[i];while(q.length){const k=q.pop();for(const j of hills.keys())if(!got.has(j)&&Math.abs(j%N-k%N)<3&&Math.abs((j/N|0)-(k/N|0))<3){got.add(j);q.push(j)}}return[...got]};
 const apply=(tool,x,y)=>{if(!can(tool,x,y))return false;const i=I(x,y);
  if(tool==='road'){road[i]=1;trees.delete(i);fences.delete(i);boats.delete(i)}
  else if(tool==='house'){for(let j=0;j<2;j++)for(let k=0;k<2;k++)trees.delete(I(x+k,y+j));blds.push({t:'house',x,y,v:Math.floor(hash(x+3,y+5)*3)});rebuildOcc()}
  else if(tool==='tree')trees.set(i,['g','g','w','w','p','y','o'][(Math.random()*7)|0]);
- // one click takes the whole mountain: every hill square that overlaps this one
- else if(hills.has(i)){const q=[i];hills.delete(i);while(q.length){const k=q.pop();for(const j of[...hills.keys()])if(Math.abs(j%N-k%N)<3&&Math.abs((j/N|0)-(k/N|0))<3){hills.delete(j);q.push(j)}}}
+ // one click takes the whole mountain
+ else if(hills.has(i))cluster(i).forEach(j=>hills.delete(j));
  else if(occ[i]){blds.splice(occ[i]-1,1);rebuildOcc()}
  else if(rail.has(i))rail.delete(i);else if(road[i])road[i]=0;else trees.delete(i);
  return true};
 const save=()=>JSON.stringify({v:1,t:Array.from(terr).join(''),r:Array.from(road).join(''),tr:Array.from(trees),b:blds,f:Array.from(fences),bo:Array.from(boats),m:Array.from(hills),rl:Array.from(rail)});
 const restore=j=>{const o=JSON.parse(j);road.set(Array.from(o.r,Number));trees.clear();o.tr.forEach(([k,v])=>trees.set(k,v));blds.length=0;blds.push(...o.b);fences=new Set(o.f);boats=new Set(o.bo);rail.clear();o.rl.forEach(k=>rail.add(k));hills.clear();o.m.forEach(([k,v])=>hills.set(k,v));rebuildOcc()};
-return{occ,terr,road,trees,blds,hills,rail,hash,vnoise,verge,hillH,hexMix,can,apply,save,restore,readable};`)(N,I,inb,localStorage.getItem('codelab-city-v1'),c04,n08b);
+return{cluster,occ,terr,road,trees,blds,hills,rail,hash,vnoise,verge,hillH,hexMix,can,apply,save,restore,readable};`)(N,I,inb,localStorage.getItem('codelab-city-v1'),c04,n08b);
 const {occ,terr,road,trees,blds,hills,rail,hash,vnoise,verge,hillH,hexMix}=world;
 
 // ---- the game's own model builders, with sprite rendering switched off ----
@@ -195,6 +197,7 @@ function buildPlants(){empty(plantL);
 plant(S3.slopeTree(1),pine);plant(S3.slopeTree(0),leaf);
 const kinds={};for(const[i,k]of trees){if(paths.has(i))continue;const x=i%N,y=(i/N)|0;(kinds[k]=kinds[k]||[]).push({x:x+.3+hash(x,y)*.4,y:0,z:y+.3+hash(y,x)*.4,s:.2+hash(x+2,y+8)*.08})}
 for(const k in kinds)plant(proto(k,()=>S3.buildTree(k)),kinds[k]);
+plantL.children.forEach(m=>m.userData.tree=true);
 
 // grass tufts and flowers on open grass
 {const tufts=[],blooms={'#ffffff':[],'#ffd24a':[],'#ff8fb3':[]},cols=Object.keys(blooms);
@@ -406,26 +409,49 @@ const under=e=>{aim(e);return ray.intersectObjects(hits,false)[0]?.object.userDa
 // ---- building tools ----
 let tool='look',down=null,painting=false,dirty=false,last_=-1,hillsDirty=false,groundDirty=false;
 const history=[],undoBtn=document.getElementById('undo'),floor=new THREE.Plane(new THREE.Vector3(0,1,0),0),spot=new THREE.Vector3();
-const marker=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({transparent:true,opacity:.45,depthWrite:false,depthTest:false}));marker.visible=false;scene.add(marker);
-// a click on a mountain's slope means that mountain, not the flat square hidden behind it
-const peakAt=()=>{const h=ray.intersectObjects([...hillL.children,...houseL.children],false)[0];if(!h||h.object.parent!==hillL)return;
- const far=i=>Math.hypot(i%N+.5-h.point.x,(i/N|0)+.5-h.point.z),i=[...hills.keys()].sort((a,b)=>far(a)-far(b))[0];return[i%N,i/N|0]};
-const tileAt=e=>{aim(e);const m=tool==='remove'&&peakAt();return m||(ray.ray.intersectPlane(floor,spot)?[Math.floor(spot.x),Math.floor(spot.z)]:null)};
+const marker=new THREE.Group();marker.visible=false;scene.add(marker);
+const flat=o=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,depthTest:false,opacity:o}),fillM=flat(.3),edgeM=flat(1);
+const cellG=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),edgeG=new THREE.PlaneGeometry(1.08,.09).rotateX(-Math.PI/2);
+function outline(cells,color){marker.clear();if(tinting){marker.add(tinting);tinting=null}fillM.color.set(color);edgeM.color.set(color);const inside=new Set(cells.map(String));
+ for(const[x,y]of cells){const f=new THREE.Mesh(cellG,fillM);f.position.set(x+.5,.07,y+.5);f.renderOrder=10;marker.add(f);
+  for(const[dx,dy]of SIDES)if(!inside.has(String([x+dx,y+dy]))){const e=new THREE.Mesh(edgeG,edgeM);e.position.set(x+.5+dx*.5,.08,y+.5+dy*.5);e.rotation.y=dx?Math.PI/2:0;e.renderOrder=11;marker.add(e)}}}
+// with Remove, point at the thing itself (a roof, a tree top, a mountain slope), not at the ground hidden behind it
+function pointed(){const h=ray.intersectObjects([...hillL.children,...houseL.children,...plantL.children.filter(m=>m.userData.tree)],false)[0];if(!h)return;
+ if(h.object.parent===houseL){const t=[Math.floor(h.point.x),Math.floor(h.point.z)];return inb(...t)&&occ[I(...t)]?t:null}
+ if(h.object.parent===plantL){const a=h.object.geometry.attributes.aBase,t=[Math.floor(a.getX(h.instanceId)),Math.floor(a.getZ(h.instanceId))];if(inb(...t)&&trees.has(I(...t)))return t}
+ const far=i=>Math.hypot(i%N+.5-h.point.x,(i/N|0)+.5-h.point.z),i=[...hills.keys()].sort((a,b)=>far(a)-far(b))[0];return i===undefined?null:[i%N,i/N|0]}
+const tileAt=e=>{aim(e);const m=tool==='remove'&&pointed();return m||(ray.ray.intersectPlane(floor,spot)?[Math.floor(spot.x),Math.floor(spot.z)]:null)};
 const wet=()=>Array.from(terr,(t,i)=>t===1&&!road[i]&&!occ[i]?1:0).join('');
 const nearHill=(x,y)=>[...hills.keys()].some(i=>Math.abs(i%N-x)<5&&Math.abs((i/N|0)-y)<5);
 const store=()=>{try{localStorage.setItem('codelab-city-v1',world.save())}catch(e){info.textContent='Could not save this change.'}undoBtn.disabled=!history.length;dirty=true};
 // a fast drag jumps over squares, so fill in every square between two mouse positions
-let from=null;
+let from=null,lastMove=null;
 function edit(e){const t=tileAt(e);if(!t)return;const a=from||t,n=Math.max(Math.abs(t[0]-a[0]),Math.abs(t[1]-a[1]),1);from=t;
  for(let k=1;k<=n;k++)editTile(Math.round(a[0]+(t[0]-a[0])*k/n),Math.round(a[1]+(t[1]-a[1])*k/n))}
 function editTile(x,y){const key=I(x,y);if(key===last_||!world.can(tool,x,y))return;last_=key;
  const before=world.save(),sea_=wet(),hill=nearHill(x,y);world.apply(tool,x,y);history.push(before);if(history.length>60)history.shift();
  if(wet()!==sea_)groundDirty=true;if(hill||nearHill(x,y))hillsDirty=true;store()}
 function undo(){const j=history.pop();if(!j)return;const sea_=wet();world.restore(j);if(wet()!==sea_)groundDirty=true;hillsDirty=true;store()}
-function rebuild(){dirty=false;paintGround();tex.needsUpdate=true;if(groundDirty)buildGround();if(hillsDirty)buildHills();groundDirty=hillsDirty=false;buildPlants();buildHouses();populate();populateCars();renderer.shadowMap.needsUpdate=true}
-function hover(e){if(tool==='look'){marker.visible=false;el.style.cursor=under(e)?'pointer':'grab';return}
- el.style.cursor='crosshair';const t=tileAt(e),n=tool==='house'?2:1;marker.visible=!!t&&inb(t[0],t[1]);if(!marker.visible)return;
- marker.position.set(t[0]+n/2,.06,t[1]+n/2);marker.scale.set(n,1,n);marker.material.color.set(world.can(tool,t[0],t[1])?0x6eeb6e:0xf05046)}
+function rebuild(){dirty=false;paintGround();tex.needsUpdate=true;if(groundDirty)buildGround();if(hillsDirty)buildHills();groundDirty=hillsDirty=false;buildPlants();buildHouses();populate();populateCars();renderer.shadowMap.needsUpdate=true;if(lastMove)hover(lastMove)}
+const square=(x,y)=>[[x,y],[x+1,y],[x,y+1],[x+1,y+1]];
+// paint the slopes that belong to this mountain (added to the marker after its outline is rebuilt)
+const peakM=flat(.5);peakM.depthTest=true;peakM.color.set(0xff3b30);peakM.polygonOffset=true;peakM.polygonOffsetFactor=-4;peakM.side=THREE.DoubleSide;
+let peakTint=null,peakKey="",tinting=null;
+function tintPeak(peak){const src=hillL.children[0];if(!src)return;const key=src.geometry.uuid+Math.min(...peak);
+ if(key!==peakKey){peakKey=key;const own=new Set(peak),pos=src.geometry.attributes.position,idx=src.geometry.index.array,others=[...hills.keys()].filter(j=>!own.has(j)),keep=[];
+  const near=(list,x,z)=>list.reduce((d,j)=>Math.min(d,(j%N+.5-x)**2+((j/N|0)+.5-z)**2),1e9);
+  for(let k=0;k<idx.length;k+=3){const x=(pos.getX(idx[k])+pos.getX(idx[k+1])+pos.getX(idx[k+2]))/3,z=(pos.getZ(idx[k])+pos.getZ(idx[k+1])+pos.getZ(idx[k+2]))/3;
+   if(near(peak,x,z)<=near(others,x,z))keep.push(idx[k],idx[k+1],idx[k+2])}
+  const g=new THREE.BufferGeometry();g.setAttribute("position",pos);g.setIndex(keep);if(peakTint)peakTint.geometry.dispose();peakTint=new THREE.Mesh(g,peakM);peakTint.renderOrder=9}
+ tinting=peakTint}
+function hover(e){lastMove=e;if(tool==='look'){marker.visible=false;el.style.cursor=under(e)?'pointer':'grab';return}
+ el.style.cursor='crosshair';const t=tileAt(e);marker.visible=!!t&&inb(t[0],t[1]);if(!marker.visible)return;
+ const[x,y]=t,i=I(x,y),ok=world.can(tool,x,y);
+ if(tool!=='remove')return outline(tool==='house'?square(x,y):[t],ok?0x6eeb6e:0xf05046);
+ const b=occ[i]&&blds[occ[i]-1],peak=hills.has(i)?world.cluster(i):null;
+ if(peak)tintPeak(peak);
+ // red = what will go; white = nothing here to remove
+ outline(peak?peak.map(j=>[j%N,j/N|0]):b?square(b.x,b.y):[t],ok?0xff3b30:0xffffff)}
 function pick(name){tool=name;for(const b of document.querySelectorAll('#tools [data-t]'))b.setAttribute('aria-pressed',b.dataset.t===name);
  ctl.mouseButtons={LEFT:name==='look'?THREE.MOUSE.ROTATE:null,MIDDLE:THREE.MOUSE.ROTATE,RIGHT:THREE.MOUSE.PAN};ctl.touches={ONE:name==='look'?THREE.TOUCH.ROTATE:null,TWO:THREE.TOUCH.DOLLY_PAN};marker.visible=false}
 for(const b of document.querySelectorAll('#tools [data-t]')){b.onclick=()=>pick(b.dataset.t);if(!world.readable&&b.dataset.t!=='look')b.disabled=true}
@@ -433,6 +459,7 @@ undoBtn.onclick=undo;
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}else if(e.key==='Escape')pick('look')});
 el.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(tool==='look'){down=[e.clientX,e.clientY];return}painting=true;last_=-1;from=null;edit(e)});
 addEventListener('pointerup',e=>{painting=false;const id=tool==='look'&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5&&under(e);down=null;if(!id)return;if(/^c[123]$/.test(id))location.href=openUrl(id);else{soon.textContent='This chapter is coming soon.';setTimeout(()=>soon.textContent='',3000)}});
+el.addEventListener('pointerleave',()=>{marker.visible=false;lastMove=null});
 el.addEventListener('pointermove',e=>{if(painting&&tool!=='house')edit(e);hover(e)});
 
 let frames=0,last=performance.now(),prev=last;
