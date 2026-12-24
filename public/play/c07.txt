@@ -62,7 +62,7 @@ function depthOf(o,boxes){const u=(o.sx-OX)/16,v=(o.sy-OY)/8,qx=o.q?o.q[0]:(u+v)
  return Math.max(lo,Math.min(hi,o.k))}
 // height of the range at a world point: every peak nearby adds a cone, so neighbours join into ridges
 function hillH(x,y){const cx=Math.floor(x),cy=Math.floor(y);let m=0,m2=0;
- let edge=9;for(let j=cy-3;j<=cy+3;j++)for(let i=cx-3;i<=cx+3;i++){if(!inb(i,j)||!hills.has(I(i,j))){if(!verge(i,j))edge=Math.min(edge,Math.hypot(Math.max(i-x,0,x-i-1),Math.max(j-y,0,y-j-1)));continue}
+ let edge=9;for(let j=cy-3;j<=cy+3;j++)for(let i=cx-3;i<=cx+3;i++){if(!inb(i,j)||!hills.has(I(i,j))){edge=Math.min(edge,Math.hypot(Math.max(i-x,0,x-i-1),Math.max(j-y,0,y-j-1)));continue}
   const d=Math.hypot(x-(i+0.3+hash(i,j)*0.4),y-(j+0.3+hash(j,i)*0.4)),v=hills.get(I(i,j))*30*Math.pow(Math.max(0,1-d/2.2),1.2);if(v>m){m2=m;m=v}else if(v>m2)m2=v}
  const ridge=1-Math.abs(2*vnoise(x*1.3+5,y*1.3+9)-1);return Math.min(m+m2*0.2,65*edge)*(0.72+0.36*ridge+0.12*vnoise(x*3.1,y*3.1))}
 const hexMix=(a,b,t)=>{t=Math.max(0,Math.min(1,t));return[16,8,0].reduce((v,s)=>v|Math.round(((a>>s)&255)*(1-t)+((b>>s)&255)*t)<<s,0)};
