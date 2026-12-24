@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import {
   ArrowRight,
@@ -456,6 +457,31 @@ export default function LandingContent({ stats, paths }: LandingContentProps) {
           </div>
         </section>
       )}
+
+      {/* CODE LAB: static game in public/play, so plain anchors */}
+      <section id="code-lab" className="scroll-mt-20 py-24 px-4 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
+        <div className="max-w-6xl mx-auto text-center">
+          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">New</span>
+          <h2 className="mt-4 text-3xl md:text-4xl font-bold text-slate-900 dark:text-slate-50 mb-4">Code Lab: learn C and Java by building a city</h2>
+          <p className="text-slate-600 dark:text-slate-400 max-w-2xl mx-auto mb-8">
+            Write real code and watch it run step by step. Earn stars, open the City of Code, and shape it with roads, bridges, buildings and mountains.
+          </p>
+          <a href="/play" className="block overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl">
+            <Image
+              src="/code-lab-city.jpg"
+              alt="City of Code: an isometric town with a school, bank, tower, stadium site and two snowy mountain ranges"
+              width={1440}
+              height={508}
+              sizes="(min-width: 1152px) 1152px, 100vw"
+              className="w-full h-auto"
+            />
+          </a>
+          <div className="mt-8 flex flex-wrap justify-center gap-4">
+            <Button asChild size="lg"><a href="/play?lang=c">Play in C</a></Button>
+            <Button asChild size="lg" variant="outline"><a href="/play?lang=java">Play in Java</a></Button>
+          </div>
+        </div>
+      </section>
 
       {/* 3. ECOSYSTEM */}
       <section id="paths" className="scroll-mt-20 py-24 px-4 bg-white dark:bg-slate-950">
