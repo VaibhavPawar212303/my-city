@@ -477,7 +477,10 @@ function buildRails(){railL.children.forEach(o=>o.geometry.dispose());railL.clea
    const n=Math.max(1,Math.round(d/.22));for(let j=0;j<n;j++){const u=(j+.5)/n,c=[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];piece(.56,.025,c,[c[0]+(b[0]-a[0])/d,c[1]+(b[1]-a[1])/d],0,.028,timber,.09)}}};
  const cells=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(hasRail(x,y))cells.push([x,y]);
  for(const t of new Set([...north,...tunnels,...Array.from({length:station.w},(_,k)=>K(station.x0+k,station.r))])){const c=t.split(',').map(Number);if(!inb(...c))cells.push(c)}
+ const buffer=(x,z,dx,dz)=>{const q=new THREE.Group();q.position.set(x+dx*.42,0,z+dz*.42);q.rotation.y=Math.atan2(-dz,dx);g.add(q);
+  block(q,.09,.11,.66,0,.19,0,red);for(const k of[-.16,.16]){block(q,.07,.2,.07,0,.1,k,dark);block(q,.02,.05,.08,-.05,.19,k,cream)}};
  for(const[x,y]of cells){const cx=x+.5,cy=y+.5;
+  const near=SIDE4.filter(([a,b])=>hasRail(x+a,y+b));if(near.length===1&&!tunnels.has(K(x,y)))buffer(cx,cy,-near[0][0],-near[0][1]);
   if(tunnels.has(K(x,y))){const[dx,dy]=SIDE4.find(([a,b])=>hasRail(x+a,y+b))||SIDE4[0];lay([[cx,cy],[cx+dx*.5,cy+dy*.5]]);portal(g,cx,cy,dx,dy);continue}
   let c=ownTrack(x,y)?[SIDE4[0],SIDE4[2]]:SIDE4.filter(([dx,dy])=>hasRail(x+dx,y+dy));
   if(!c.length)c=[SIDE4[0],SIDE4[2]];if(c.length===1)c=[c[0],[-c[0][0],-c[0][1]]];
@@ -493,7 +496,8 @@ function findLine(){
   if(!tunnels.has(K(x,y)))out.push(out.length?[out[out.length-1][0]+dx*.5,out[out.length-1][1]+dy*.5]:[x+.5+dx*.5,y+.5+dy*.5]);return out};
  const west=follow(station.x0,station.r,-1,0).reverse(),east=follow(station.x0+station.w-1,station.r,1,0),mid=Array.from({length:station.w},(_,k)=>[station.x0+k+.5,station.r+.5]);
  const pts=[...west,...mid,...east];let stop=0;for(let k=1;k<=west.length;k++)stop+=Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]);
- return{pts,stop:stop+station.w/2+1.4}}
+ const open=q=>!tunnels.has(K(Math.floor(q[0]),Math.floor(q[1])));
+ return{pts,stop:stop+station.w/2+1.4,openStart:open(pts[0]),openEnd:open(pts[pts.length-1])}}
 
 // engine first, then three coaches; each is one shape that slides along the line
 const train=Array.from({length:4},(_,n)=>{const car=new THREE.Group(),engine=n===0,body=engine?red:n%2?blue:cream,part=(w,h,d,x,y,z,m)=>block(car,w,h,d,x,y,z,m);
@@ -507,13 +511,17 @@ let track=null,trackKey='';
 function setLine(){const next=findLine(),key=JSON.stringify(next);
  stationG.position.set(station.x0+station.w/2,0,station.r+.5);buildEnds();
  if(key===trackKey)return;trackKey=key;track=next;track.len=0;track.at=[0];for(let k=1;k<track.pts.length;k++)track.at.push(track.len+=Math.hypot(track.pts[k][0]-track.pts[k-1][0],track.pts[k][1]-track.pts[k-1][1]));
- Object.assign(ride,{s:-.7,wait:2,called:false})}
+ restart(2)}
+// at an open end the whole train stands on the track; from a tunnel it drives out
+function restart(wait){Object.assign(ride,{s:track.openStart?train.length*1.27-.6:-.7,wait,called:false,done:false})}
 const onLine=s=>{const{pts,at}=track;let k=1;while(k<at.length-1&&at[k]<s)k++;const u=(s-at[k-1])/(at[k]-at[k-1]||1);return[pts[k-1][0]+(pts[k][0]-pts[k-1][0])*u,pts[k-1][1]+(pts[k][1]-pts[k-1][1])*u]};
 function runTrain(dt){const stop=track.stop;ride.clock+=dt;
  if(ride.wait>0)ride.wait-=dt;
- else{const next=ride.s+Math.min(3.2,.25+Math.abs(stop-ride.s)*.7)*dt;
-  if(!ride.called&&next>=stop){ride.s=stop;ride.wait=7;ride.called=true}else ride.s=next;
-  if(ride.s>track.len+train.length*1.27){ride.s=-.7;ride.wait=4;ride.called=false}}
+ else if(ride.done)restart(3);
+ // first the platform, then the buffer stop, or on into the tunnel
+ else{const goal=!ride.called?stop:track.openEnd?track.len-.75:null,next=ride.s+Math.min(3.2,.25+Math.abs((goal??stop)-ride.s)*.7)*dt;
+  if(goal!==null&&next>=goal){ride.s=goal;if(ride.called){ride.wait=5;ride.done=true}else{ride.wait=7;ride.called=true}}
+  else{ride.s=next;if(!track.openEnd&&next>track.len+train.length*1.27){ride.wait=4;ride.done=true}}}
  train.forEach((c,n)=>{const s=ride.s-n*1.27,a=onLine(s-.4),b=onLine(s+.4);c.position.set((a[0]+b[0])/2,0,(a[1]+b[1])/2);c.rotation.y=Math.atan2(a[1]-b[1],b[0]-a[0]);c.visible=s>-.3&&s<track.len+.3});
  const stopped=ride.called&&ride.wait>0&&ride.s===stop;signalStop.visible=stopped;signalGo.visible=!stopped;walkRiders(dt,stopped)}
 function placeStation(st){station=st;claim();extras.station=st;keepExtras()}
