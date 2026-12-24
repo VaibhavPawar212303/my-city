@@ -201,11 +201,20 @@ function windy(m,bend){const w=m.clone();w.onBeforeCompile=sh=>{sh.uniforms.uTim
  mvPosition.x+=gust*lift*${bend.toFixed(3)};mvPosition.z+=gust*lift*${(bend*.5).toFixed(3)};
  mvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`)};
  w.customProgramCacheKey=()=>'wind'+bend;return w}
+// a whole model as one shape with its colours painted on the corners, so it costs one draw call however many parts it has
+function flatten(root){root.updateMatrixWorld(true);const list=[];
+ root.traverse(o=>{const m=o.material;if(!o.isMesh||m.transparent)return;const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrixWorld);
+  const n=g.attributes.position.count,old=m.vertexColors&&g.attributes.color,c=new Float32Array(n*3);
+  for(let i=0;i<n;i++){m.color.toArray(c,i*3);if(old){c[i*3]*=old.getX(i);c[i*3+1]*=old.getY(i);c[i*3+2]*=old.getZ(i)}}
+  for(const a of Object.keys(g.attributes))if(a!=='position'&&a!=='normal')g.deleteAttribute(a);
+  g.setAttribute('color',new THREE.BufferAttribute(c,3));g.clearGroups();g.morphAttributes={};list.push(g)});
+ return mergeGeometries(list)}
+const paintM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75});
 function plant(proto,spots,bend=.07,into=plantL){if(!spots.length)return;proto.updateMatrixWorld(true);const q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),m=new THREE.Matrix4();
- proto.traverse(o=>{if(!o.isMesh||o.material.transparent)return;const geo=o.geometry.clone();geo.setAttribute('aBase',new THREE.InstancedBufferAttribute(new Float32Array(spots.flatMap(p=>[p.x,p.y,p.z])),3));
-  const im=new THREE.InstancedMesh(geo,windy(o.material,bend),spots.length);
-  spots.forEach((p,i)=>{m.compose(new THREE.Vector3(p.x,p.y,p.z),q.setFromAxisAngle(up,i*2.4),new THREE.Vector3(p.s,p.s,p.s)).multiply(o.matrixWorld);im.setMatrixAt(i,m)});
-  im.castShadow=bend<.2;into.add(im)})}
+ const geo=flatten(proto);geo.setAttribute('aBase',new THREE.InstancedBufferAttribute(new Float32Array(spots.flatMap(p=>[p.x,p.y,p.z])),3));
+ const im=new THREE.InstancedMesh(geo,windy(paintM,bend),spots.length);
+ spots.forEach((p,i)=>{m.compose(new THREE.Vector3(p.x,p.y,p.z),q.setFromAxisAngle(up,i*2.4),new THREE.Vector3(p.s,p.s,p.s));im.setMatrixAt(i,m)});
+ im.castShadow=bend<.2;into.add(im)}
 const protos={},proto=(k,make)=>protos[k]||(protos[k]=make());
 function buildPlants(){empty(plantL);
 plant(S3.slopeTree(1),pine);plant(S3.slopeTree(0),leaf);
@@ -317,7 +326,7 @@ const turnFrom=(i,d)=>{const back=(d+2)%4,list=[0,1,2,3].filter(k=>k!==back&&ope
 const held=new Map(),cars=[],models=[];
 const shade2=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.22,depthWrite:false}),shadeG=new THREE.PlaneGeometry(.44,.22).rotateX(-Math.PI/2);
 const carModel=k=>{if(!models[k]){const g=new THREE.Group(),m=S3.buildCar(['sedan','taxi','hatch','suv','van','pickup'][k],['#b9473f','#e2b12c','#2d5f94','#3d7d5a','#e8e4da','#4a4c52'][k]);
-  const root=new THREE.Group();m.scale.setScalar(.6);root.add(m);bake(root,g);g.traverse(o=>{o.castShadow=false});const sh=new THREE.Mesh(shadeG,shade2);sh.position.y=.004;g.add(sh);models[k]=g}
+  const root=new THREE.Group();m.scale.setScalar(.6);root.add(m);g.add(new THREE.Mesh(flatten(root),paintM));const sh=new THREE.Mesh(shadeG,shade2);sh.position.y=.004;g.add(sh);models[k]=g}
  return models[k].clone()};
 // the point a fraction s of the way through a car's square: in at one edge, out at another, on a smooth curve
 function path(c){const x=c.i%N+.5,z=(c.i/N|0)+.5,[ax,az]=DIRS[c.d1],[bx,bz]=DIRS[c.d2];
