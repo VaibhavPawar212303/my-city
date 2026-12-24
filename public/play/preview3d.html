@@ -260,37 +260,17 @@ function buildHouses(){empty(houseL);const g=new THREE.Group();g.userData.throwa
   const q=p.clone();q.traverse(o=>{if(o.isMesh)o.geometry=o.geometry.clone()});q.position.set(b.x+1,0,b.y+1);const l=links_.get(b);if(l)q.rotation.y=Math.atan2(l.dx,l.dy);g.add(q);if(b.t==='house')compound(g,b,l)}
  bake(g,houseL)}
 buildHouses();
-const poleL=layer(),woodM=S3.M(0x6b4a2f,.9),armM=S3.M(0x4a4d55,.6),wireM=new THREE.LineBasicMaterial({color:0x2a2c31}),lampM=new THREE.MeshBasicMaterial({color:0xffe08a}),kerbM=S3.M(0xbdb8ab,.9);
-// a pole stands just off the footpath, north of an east-west road and west of a north-south one, every third square
-function poleAt(x,y,across){const roadHere=(a,b)=>roadAt(a,b),sx=across?0:-1,sy=across?-1:0;
- if(!roadHere(x,y)||(across?x:y)%3||roadHere(x+sx,y+sy)||inb(x+sx,y+sy)&&terr[I(x+sx,y+sy)]===1)return null;
- if(!(across?roadHere(x-1,y)||roadHere(x+1,y):roadHere(x,y-1)||roadHere(x,y+1)))return null;
- return across?[x+.2,y-.02]:[x-.02,y+.2]}
-// a sagging wire from [x,y,z] to [x,y,z]
-const strand=(out,a,b,sag)=>{for(let k=0;k<8;k++)for(const t of[k/8,(k+1)/8])out.push(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-sag*4*t*(1-t),a[2]+(b[2]-a[2])*t)};
-function buildPoles(){poleL.children.forEach(o=>o.geometry.dispose());poleL.clear();const g=new THREE.Group(),wires=[],poles=[];g.userData.throwaway=true;
+const lightL=layer(),armM=S3.M(0x4a4d55,.6),lampM=new THREE.MeshBasicMaterial({color:0xffe08a}),kerbM=S3.M(0xbdb8ab,.9);
+function buildLights(){lightL.children.forEach(o=>o.geometry.dispose());lightL.clear();const g=new THREE.Group();g.userData.throwaway=true;
  const box=(w,h,d,x,y,z,m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.set(x,y,z);g.add(q)};
- for(const across of[true,false])for(let y=0;y<N;y++)for(let x=0;x<N;x++){const a=poleAt(x,y,across);if(!a)continue;
-  box(.03,.85,.03,a[0],.425,a[1],woodM);
-  for(const h of[.8,.72])box(across?.02:.16,.018,across?.16:.02,a[0],h,a[1],armM);
-  poles.push(a)}
- // join the poles by the shortest links, so runs carry on round corners and past gaps
- const root=poles.map((_,i)=>i),find=i=>root[i]===i?i:root[i]=find(root[i]),links=[];
- poles.forEach((a,i)=>poles.forEach((b,j)=>{const d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(j>i&&d<=7)links.push([d,i,j])}));
- for(const[d,i,j]of links.sort((a,b)=>a[0]-b[0])){if(find(i)===find(j))continue;root[find(i)]=find(j);const a=poles[i],b=poles[j],ux=(b[1]-a[1])/d*.065,uz=(a[0]-b[0])/d*.065;
-  for(const k of[-1,1])strand(wires,[a[0]+ux*k,.81,a[1]+uz*k],[b[0]+ux*k,.81,b[1]+uz*k],.07)}
- // and one wire from the nearest pole into each house; its end is hidden inside the walls
- for(const b of blds){const set=sets[b.t];if(!set)continue;const x=b.x+1,z=b.y+1,far=a=>Math.hypot(a[0]-x,a[1]-z),a=poles.reduce((m,q)=>!m||far(q)<far(m)?q:m,null);
-  if(a&&far(a)<=6)strand(wires,[a[0],.72,a[1]],[x,new THREE.Box3().setFromObject(houses.get(set[b.v%set.length])).max.y*.55,z],.05)}
  const post=(x,z)=>box(.025,.62,.025,x,.31,z,armM),head=(x,z,dx,dz)=>{box(dx?.14:.018,.018,dz?.14:.018,x+dx*.07,.62,z+dz*.07,armM);box(.06,.025,.06,x+dx*.15,.605,z+dz*.15,lampM)};
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!roadAt(x,y))continue;const d=divided(x,y);
   if(d){const ax=d==='x';box(ax?1:.07,.035,ax?.07:1,x+.5,.02,y+.5,kerbM);if((ax?x:y)%2)continue;post(x+.5,y+.5);for(const k of[-1,1])head(x+.5,y+.5,ax?0:k,ax?k:0);continue}
   if(road[I(x,y)]!==1)continue;
   for(const ax of[true,false]){const nx=x+(ax?0:1),ny=y+(ax?1:0);if((ax?x:y)%3!==1||roadAt(nx,ny)||inb(nx,ny)&&terr[I(nx,ny)]===1||!(ax?roadAt(x-1,y)||roadAt(x+1,y):roadAt(x,y-1)||roadAt(x,y+1)))continue;
    const lx=ax?x+.8:x+1.02,lz=ax?y+1.02:y+.8;post(lx,lz);head(lx,lz,ax?0:-1,ax?-1:0)}}
- bake(g,poleL);
- if(wires.length){const w=new THREE.BufferGeometry();w.setAttribute('position',new THREE.Float32BufferAttribute(wires,3));poleL.add(new THREE.LineSegments(w,wireM))}}
-buildPoles();
+ bake(g,lightL)}
+buildLights();
 const chapters=[...(c04+n04).matchAll(/id:'(c\d)'[^\n]*?name:'(\w+)'[^\n]*?col:'(#\w+)'[^\n]*?cx:([\d.]+),cy:([\d.]+)/g)];
 const spec={c1:'school',c2:'bank',c3:'tower'},labels=[];
 for(const[,id,name,col,cx,cy]of chapters){place(S3.LM_SPEC[spec[id]],+cx,+cy);labels.push([name,col,+cx,+cy,id])}
@@ -492,7 +472,7 @@ function editTile(x,y){const key=I(x,y);if(key===last_||!world.can(tool,x,y))ret
  const before=world.save(),sea_=wet(),hill=nearHill(x,y);world.apply(tool,x,y);history.push(before);if(history.length>60)history.shift();
  if(wet()!==sea_)groundDirty=true;if(hill||nearHill(x,y))hillsDirty=true;store()}
 function undo(){const j=history.pop();if(!j)return;carried=null;const sea_=wet();world.restore(j);if(wet()!==sea_)groundDirty=true;hillsDirty=true;store()}
-function rebuild(){dirty=false;paintGround();tex.needsUpdate=true;if(groundDirty)buildGround();if(hillsDirty)buildHills();groundDirty=hillsDirty=false;buildPlants();buildHouses();buildPoles();populate();populateCars();renderer.shadowMap.needsUpdate=true;if(lastMove)hover(lastMove)}
+function rebuild(){dirty=false;paintGround();tex.needsUpdate=true;if(groundDirty)buildGround();if(hillsDirty)buildHills();groundDirty=hillsDirty=false;buildPlants();buildHouses();buildLights();populate();populateCars();renderer.shadowMap.needsUpdate=true;if(lastMove)hover(lastMove)}
 const square=(x,y)=>[[x,y],[x+1,y],[x,y+1],[x+1,y+1]];
 // the slopes that belong to this mountain, as a mesh: tints it where it is, or previews it somewhere else
 let peakGeo=null,peakKey='';
