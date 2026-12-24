@@ -142,20 +142,26 @@ function paintPaths(){for(const[b,l]of links_){const W=.34,far=1+l.len,P='#cdbf9
   if(l.dy)box(b.x+l.at-W/2,l.dy>0?b.y+1:b.y+1-far,W,far,P);else box(l.dx>0?b.x+1:b.x+1-far,b.y+l.at-W/2,far,W,P)}}
 // a divider only on straight stretches, so cars can still turn at corners and junctions
 function divided(x,y){const w=roadAt(x-1,y)||I(x,y)===GATE,e=roadAt(x+1,y),n=roadAt(x,y-1),d=roadAt(x,y+1);return road[I(x,y)]===2&&(w&&e&&!n&&!d?'x':n&&d&&!w&&!e?'y':false)}
+// painted last, so the ground of the next square does not cover the part that spills over
+function widePavements(){const P='#bdb8ab',K='#8f8a7e',OUT=.06,IN=.05,W=OUT+IN;
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(road[I(x,y)]!==2)continue;const open_=(dx,dy)=>!roadAt(x+dx,y+dy)&&!(I(x,y)===GATE&&dx<0);
+  for(const[dx,dy]of[[0,-1],[0,1],[-1,0],[1,0]])if(open_(dx,dy)){const a=(dy?open_(-1,0):open_(0,-1))?OUT:0,z=(dy?open_(1,0):open_(0,1))?OUT:0;
+   if(dy){box(x-a,y+(dy>0?1-IN:-OUT),1+a+z,W,P);box(x-a,y+(dy>0?1-IN:IN-.02),1+a+z,.02,K)}else{box(x+(dx>0?1-IN:-OUT),y-a,W,1+a+z,P);box(x+(dx>0?1-IN:IN-.02),y-a,.02,1+a+z,K)}}
+  for(const sx of[-1,1])for(const sy of[-1,1])if(roadAt(x+sx,y)&&roadAt(x,y+sy)&&!roadAt(x+sx,y+sy))box(x+(sx>0?1-IN:0),y+(sy>0?1-IN:0),IN,IN,P)}}
 function paintGround(){connect();for(let y=0;y<N;y++)for(let x=0;x<N;x++){const t=ground_(x,y),r=road[I(x,y)];
   const grass=t===0&&!r;
  if(!grass)box(x,y,1,1,r?(t===1?'#a9814f':'#5d626b'):t===1?'#2f8fd0':t===3?'#e3c68f':t===2?((x>=1&&x<=14&&y<=6)?'#bd9b68':'#cbc6ba'):'#cbc6ba');
  if(grass)for(let j=0;j<4;j++)for(let k=0;k<4;k++){const n=vnoise((x+k/4)*.45,(y+j/4)*.45);c.fillStyle=`rgb(${90+38*n|0},${148+36*n|0},${64+20*n|0})`;c.fillRect((x+k/4)*PX,(y+j/4)*PX,PX/4,PX/4)}
  const nz=0;
  if(t===0&&!r)for(let k=0;k<14;k++)box(x+hash(x*9+k,y)*.94,y+hash(x,y*9+k)*.94,.06,.06,k%2?'#80bb5c':'#5a913f');
- if(r){const P='#bdb8ab',K='#8f8a7e';
+ if(r===1){const P='#bdb8ab',K='#8f8a7e';
   for(const[dx,dy]of[[0,-1],[0,1],[-1,0],[1,0]])if(!roadAt(x+dx,y+dy)&&!(I(x,y)===GATE&&dx<0)){dy?box(x,y+(dy>0?.8:0),1,.2,P):box(x+(dx>0?.8:0),y,.2,1,P);dy?box(x,y+(dy>0?.8:.17),1,.03,K):box(x+(dx>0?.8:.17),y,.03,1,K)}
   for(const sx of[-1,1])for(const sy of[-1,1])if(!(roadAt(x+sx,y)&&roadAt(x,y+sy)&&roadAt(x+sx,y+sy)))box(x+(sx>0?.8:0),y+(sy>0?.8:0),.2,.2,P)}
  if(r&&t!==1){const h=roadAt(x-1,y)||roadAt(x+1,y),v=roadAt(x,y-1)||roadAt(x,y+1);
   if(r===2&&divided(x,y)){}
   else if(h&&!v)box(x+.3,y+.47,.4,.06,'#efe6c8');else if(v&&!h)box(x+.47,y+.3,.06,.4,'#efe6c8')}
  if(rail.has(I(x,y))){const v=rail.has(I(x,y-1))||rail.has(I(x,y+1));for(const q of[.34,.62])v?box(x+q,y,.05,1,'#3a3f4a'):box(x,y+q,1,.05,'#3a3f4a')}}
- paintPaths()}
+ paintPaths();widePavements()}
 paintGround();
 const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
 const landM=new THREE.MeshStandardMaterial({map:tex,roughness:.95});
@@ -265,7 +271,7 @@ function buildLights(){lightL.children.forEach(o=>o.geometry.dispose());lightL.c
  const box=(w,h,d,x,y,z,m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.set(x,y,z);g.add(q)};
  const post=(x,z)=>box(.025,.62,.025,x,.31,z,armM),head=(x,z,dx,dz)=>{box(dx?.14:.018,.018,dz?.14:.018,x+dx*.07,.62,z+dz*.07,armM);box(.06,.025,.06,x+dx*.15,.605,z+dz*.15,lampM)};
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!roadAt(x,y))continue;const d=divided(x,y);
-  if(d){const ax=d==='x';box(ax?1:.07,.035,ax?.07:1,x+.5,.02,y+.5,kerbM);if((ax?x:y)%2)continue;post(x+.5,y+.5);for(const k of[-1,1])head(x+.5,y+.5,ax?0:k,ax?k:0);continue}
+  if(d){const ax=d==='x';box(ax?1:.12,.035,ax?.12:1,x+.5,.02,y+.5,kerbM);if((ax?x:y)%2)continue;post(x+.5,y+.5);for(const k of[-1,1])head(x+.5,y+.5,ax?0:k,ax?k:0);continue}
   if(road[I(x,y)]!==1)continue;
   for(const ax of[true,false]){const nx=x+(ax?0:1),ny=y+(ax?1:0);if((ax?x:y)%3!==1||roadAt(nx,ny)||inb(nx,ny)&&terr[I(nx,ny)]===1||!(ax?roadAt(x-1,y)||roadAt(x+1,y):roadAt(x,y-1)||roadAt(x,y+1)))continue;
    const lx=ax?x+.8:x+1.02,lz=ax?y+1.02:y+.8;post(lx,lz);head(lx,lz,ax?0:-1,ax?-1:0)}}
@@ -331,7 +337,7 @@ const any=list=>list[Math.random()*list.length|0];
 const looks=()=>({shirt:any(['#b9473f','#2d5f94','#d99a2b','#3d7d5a','#6e5396','#e8e4da','#c96f8e','#33363d','#7f9fb5']),pants:any(['#2e3a55','#4a4c52','#6b5a44','#24262b','#56708f','#8a7d63']),
  skin:any(['#f2c9a5','#e3ac82','#c98d62','#a56c45','#7c4c30']),hair:any(['#171310','#3a2618','#6a4526','#a8743f','#8d8b88']),long:Math.random()<.4,size:.9+Math.random()*.22});
 // a footpath node is one corner of a road square; links follow the road's edge, so walkers never cross the carriageway
-const spot4=n=>{const i=n>>2;return[i%N+.5+(n&1?.4:-.4),(i/N|0)+.5+(n&2?.4:-.4)]};
+const spot4=n=>{const i=n>>2;const e=road[i]===2?.48:.4;return[i%N+.5+(n&1?e:-e),(i/N|0)+.5+(n&2?e:-e)]};
 const links=n=>{const i=n>>2,x=i%N,y=i/N|0,sx=n&1?1:-1,sy=n&2?1:-1,node=(x,y,a,b)=>I(x,y)*4+(a>0?1:0)+(b>0?2:0),out=[];
  if(!roadAt(x,y+sy))out.push(node(x,y,-sx,sy));else if(!(roadAt(x+sx,y)&&roadAt(x+sx,y+sy)))out.push(node(x,y+sy,sx,-sy));
  if(!roadAt(x+sx,y)){if(!(i===GATE&&sx<0))out.push(node(x,y,sx,-sy))}else if(!(roadAt(x,y+sy)&&roadAt(x+sx,y+sy)))out.push(node(x+sx,y,-sx,sy));
@@ -375,9 +381,11 @@ const shade2=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacit
 const carModel=k=>{if(!models[k]){const g=new THREE.Group(),m=S3.buildCar(['sedan','taxi','hatch','suv','van','pickup'][k],['#b9473f','#e2b12c','#2d5f94','#3d7d5a','#e8e4da','#4a4c52'][k]);
   const root=new THREE.Group();m.scale.setScalar(.6);root.add(m);g.add(new THREE.Mesh(flatten(root),paintM));const sh=new THREE.Mesh(shadeG,shade2);sh.position.y=.004;g.add(sh);models[k]=g}
  return models[k].clone()};
+// distance from the middle of the road at the edge of square i on side d: both sides of an edge must agree
+const laneAt=(i,d)=>road[i]===2&&roadAt(i%N+DIRS[d][0],(i/N|0)+DIRS[d][1])===2?.26:LANE;
 // the point a fraction s of the way through a car's square: in at one edge, out at another, on a smooth curve
 function path(c){const x=c.i%N+.5,z=(c.i/N|0)+.5,[ax,az]=DIRS[c.d1],[bx,bz]=DIRS[c.d2];
- const E=[x-ax*.5+az*LANE,z-az*.5-ax*LANE],X=[x+bx*.5+bz*LANE,z+bz*.5-bx*LANE];
+ const a=laneAt(c.i,(c.d1+2)%4),b=laneAt(c.i,c.d2),E=[x-ax*.5+az*a,z-az*.5-ax*a],X=[x+bx*.5+bz*b,z+bz*.5-bx*b];
  let k1=.33,k2=.33;if((c.d1+2)%4===c.d2)k1=k2=.6;else if(c.d1!==c.d2){k1=Math.abs((X[0]-E[0])*ax+(X[1]-E[1])*az)*.55;k2=Math.abs((X[0]-E[0])*bx+(X[1]-E[1])*bz)*.55}
  const P=[E,[E[0]+ax*k1,E[1]+az*k1],[X[0]-bx*k2,X[1]-bz*k2],X],s=c.s,r=1-s;
  const at=j=>r*r*r*P[0][j]+3*r*r*s*P[1][j]+3*r*s*s*P[2][j]+s*s*s*P[3][j],tan=j=>r*r*(P[1][j]-P[0][j])+2*r*s*(P[2][j]-P[1][j])+s*s*(P[3][j]-P[2][j]);
