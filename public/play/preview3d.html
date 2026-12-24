@@ -5,7 +5,7 @@
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head><body>
 <div id="info"><div id="stat">Loading the 3D city…</div><nav id="chapters" aria-label="Chapters"><a href="/play" style="background:#15161a">← Lessons</a></nav></div>
-<div id="tools" role="toolbar" aria-label="Building tools"><button data-t="look" aria-pressed="true">Look</button><button data-t="road">Road</button><button data-t="house">House</button><button data-t="tree">Tree</button><button data-t="move">Move</button><button data-t="remove">Remove</button><button id="undo" disabled>Undo</button></div>
+<div id="tools" role="toolbar" aria-label="Building tools"><button data-t="look" aria-pressed="true">Look</button><button data-t="road">1-lane road</button><button data-t="road2">2-lane road</button><button data-t="house">House</button><button data-t="tree">Tree</button><button data-t="move">Move</button><button data-t="remove">Remove</button><button id="undo" disabled>Undo</button></div>
 <script type="module">
 // The City of Code: the saved city (or the starting one) as a live 3D scene, built from the game's map and model code.
 import * as THREE from 'three';
@@ -44,14 +44,14 @@ ${between(c07,'function hillH(','// the same tile as a soft 3D mesh')}
 // same rules as the game's tools
 const fits=(x,y)=>{for(let j=0;j<2;j++)for(let k=0;k<2;k++)if(!free(x+k,y+j)||fences.has(I(x+k,y+j)))return false;return true};
 const can=(tool,x,y)=>{if(!inb(x,y))return false;const i=I(x,y);
- if(tool==='road')return terr[i]!==2&&terr[i]!==1&&!occ[i]&&!road[i]&&!hills.has(i);
+ if(tool==='road'||tool==='road2')return terr[i]!==2&&terr[i]!==1&&!occ[i]&&road[i]!==(tool==='road'?1:2)&&!hills.has(i);
  if(tool==='house')return fits(x,y);
  if(tool==='tree')return free(x,y)&&!fences.has(i)&&!trees.has(i);
  return !!(occ[i]||rail.has(i)||road[i]||trees.has(i)||hills.has(i))};
 // every hill square that overlaps this one, directly or through others
 const cluster=i=>{const got=new Set([i]),q=[i];while(q.length){const k=q.pop();for(const j of hills.keys())if(!got.has(j)&&Math.abs(j%N-k%N)<3&&Math.abs((j/N|0)-(k/N|0))<3){got.add(j);q.push(j)}}return[...got]};
 const apply=(tool,x,y)=>{if(!can(tool,x,y))return false;const i=I(x,y);
- if(tool==='road'){road[i]=1;trees.delete(i);fences.delete(i);boats.delete(i)}
+ if(tool==='road'||tool==='road2'){road[i]=tool==='road'?1:2;trees.delete(i);fences.delete(i);boats.delete(i)}
  else if(tool==='house'){for(let j=0;j<2;j++)for(let k=0;k<2;k++)trees.delete(I(x+k,y+j));blds.push({t:'house',x,y,v:Math.floor(hash(x+3,y+5)*3)});rebuildOcc()}
  else if(tool==='tree')trees.set(i,['g','g','w','w','p','y','o'][(Math.random()*7)|0]);
  // one click takes the whole mountain
@@ -122,7 +122,7 @@ const roadAt=(x,y)=>inb(x,y)&&road[I(x,y)];
 const ground_=(x,y)=>occ[I(x,y)]&&terr[I(x,y)]===1?0:terr[I(x,y)];
 // ---- tunnel road: the row where the western mountain is easiest to reach from the city's roads ----
 const TY=(()=>{let best=-1,score=-1e9;for(let y=0;y<32;y++){let x=0;while(x<32&&verge(x,y))x++;if(!roadAt(x,y))continue;
-  let n=0;for(let k=0;k<32;k++)n+=road[I(k,y)];if(n-x>score){score=n-x;best=y}}
+  let n=0;for(let k=0;k<32;k++)n+=!!road[I(k,y)];if(n-x>score){score=n-x;best=y}}
  if(best>=0)for(let x=0;!road[I(x,best)];x++){road[I(x,best)]=1;trees.delete(I(x,best))}
  return best})(),GATE=TY<0?-1:I(0,TY),PORT=-7;
 // each building faces the nearest road within 3 squares, south first; paths = the squares its path crosses
@@ -140,6 +140,8 @@ function connect(){links_.clear();paths.clear();
 // a strip from the middle of the plot out through the gate to the road
 function paintPaths(){for(const[b,l]of links_){const W=.34,far=1+l.len,P='#cdbf9f';
   if(l.dy)box(b.x+l.at-W/2,l.dy>0?b.y+1:b.y+1-far,W,far,P);else box(l.dx>0?b.x+1:b.x+1-far,b.y+l.at-W/2,far,W,P)}}
+// a divider only on straight stretches, so cars can still turn at corners and junctions
+function divided(x,y){const w=roadAt(x-1,y)||I(x,y)===GATE,e=roadAt(x+1,y),n=roadAt(x,y-1),d=roadAt(x,y+1);return road[I(x,y)]===2&&(w&&e&&!n&&!d?'x':n&&d&&!w&&!e?'y':false)}
 function paintGround(){connect();for(let y=0;y<N;y++)for(let x=0;x<N;x++){const t=ground_(x,y),r=road[I(x,y)];
   const grass=t===0&&!r;
  if(!grass)box(x,y,1,1,r?(t===1?'#a9814f':'#5d626b'):t===1?'#2f8fd0':t===3?'#e3c68f':t===2?((x>=1&&x<=14&&y<=6)?'#bd9b68':'#cbc6ba'):'#cbc6ba');
@@ -150,7 +152,8 @@ function paintGround(){connect();for(let y=0;y<N;y++)for(let x=0;x<N;x++){const 
   for(const[dx,dy]of[[0,-1],[0,1],[-1,0],[1,0]])if(!roadAt(x+dx,y+dy)&&!(I(x,y)===GATE&&dx<0)){dy?box(x,y+(dy>0?.8:0),1,.2,P):box(x+(dx>0?.8:0),y,.2,1,P);dy?box(x,y+(dy>0?.8:.17),1,.03,K):box(x+(dx>0?.8:.17),y,.03,1,K)}
   for(const sx of[-1,1])for(const sy of[-1,1])if(!(roadAt(x+sx,y)&&roadAt(x,y+sy)&&roadAt(x+sx,y+sy)))box(x+(sx>0?.8:0),y+(sy>0?.8:0),.2,.2,P)}
  if(r&&t!==1){const h=roadAt(x-1,y)||roadAt(x+1,y),v=roadAt(x,y-1)||roadAt(x,y+1);
-  if(h&&!v)box(x+.3,y+.47,.4,.06,'#efe6c8');else if(v&&!h)box(x+.47,y+.3,.06,.4,'#efe6c8')}
+  if(r===2&&divided(x,y)){}
+  else if(h&&!v)box(x+.3,y+.47,.4,.06,'#efe6c8');else if(v&&!h)box(x+.47,y+.3,.06,.4,'#efe6c8')}
  if(rail.has(I(x,y))){const v=rail.has(I(x,y-1))||rail.has(I(x,y+1));for(const q of[.34,.62])v?box(x+q,y,.05,1,'#3a3f4a'):box(x,y+q,1,.05,'#3a3f4a')}}
  paintPaths()}
 paintGround();
@@ -241,13 +244,15 @@ function place(spec,cx,cz,into=town){const g=S3.buildB(spec,true);if(spec.x3)spe
  const root=new THREE.Group();g.position.set(-spec.w/2,0,-spec.d/2);root.add(g);root.scale.setScalar(.65);root.position.set(cx,0,cz);into.add(root);return root}
 const sets={house:S3.BH,shop:S3.BS,apt:S3.BA,tower:S3.BT,station:S3.BST};
 const houses=new Map();
-const wallM=S3.M(0xe4dac4,.9),capM=S3.M(0x9c6b4a,.8);
-// a low compound wall round a 2x2 plot, with a gate where the path leaves
+const railM=S3.M(0xb9844f,.85),postM=S3.M(0x7d5532,.85);
+// a wooden fence round a 2x2 plot, with a gate where the path leaves
 function compound(into,b,l){const lo=.07,hi=1.93,gate=.22;
  for(const[dx,dy]of SIDES){const open=l?l.dx===dx&&l.dy===dy:dy>0,mid=l?l.at:1,along=dy!==0,fixed=(along?dy:dx)>0?hi:lo;
-  const piece=(a,z)=>{if(z-a<.05)return;const c=(a+z)/2,n=z-a;for(const[m,h,t,y]of[[wallM,.11,.045,0],[capM,.02,.065,.11]]){
-     const q=new THREE.Mesh(new THREE.BoxGeometry(along?n:t,h,along?t:n),m);q.position.set(b.x+(along?c:fixed),y+h/2,b.y+(along?fixed:c));into.add(q)}};
-  const post=c=>{const q=new THREE.Mesh(new THREE.BoxGeometry(.085,.18,.085),capM);q.position.set(b.x+(along?c:fixed),.09,b.y+(along?fixed:c));into.add(q)};
+  // c runs along the side; w is the size that way, t the thickness, h the height, y the bottom
+  const board=(c,w,t,h,y,m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(along?w:t,h,along?t:w),m);q.position.set(b.x+(along?c:fixed),y+h/2,b.y+(along?fixed:c));into.add(q)};
+  const piece=(a,z)=>{if(z-a<.05)return;for(const y of[.045,.11])board((a+z)/2,z-a,.014,.022,y,railM);
+   const n=Math.max(1,Math.round((z-a)/.11));for(let k=1;k<n;k++)board(a+(z-a)*k/n,.035,.022,.15,0,railM)};
+  const post=c=>board(c,.05,.05,.19,0,postM);
   if(open){piece(lo,mid-gate);piece(mid+gate,hi);post(mid-gate);post(mid+gate)}else piece(lo,hi);post(lo);post(hi)}}
 function buildHouses(){empty(houseL);const g=new THREE.Group();g.userData.throwaway=true;
  for(const b of blds){const set=sets[b.t];if(!set)continue;const spec=set[b.v%set.length];let p=houses.get(spec);
@@ -255,6 +260,30 @@ function buildHouses(){empty(houseL);const g=new THREE.Group();g.userData.throwa
   const q=p.clone();q.traverse(o=>{if(o.isMesh)o.geometry=o.geometry.clone()});q.position.set(b.x+1,0,b.y+1);const l=links_.get(b);if(l)q.rotation.y=Math.atan2(l.dx,l.dy);g.add(q);if(b.t==='house')compound(g,b,l)}
  bake(g,houseL)}
 buildHouses();
+const poleL=layer(),woodM=S3.M(0x6b4a2f,.9),armM=S3.M(0x4a4d55,.6),wireM=new THREE.LineBasicMaterial({color:0x2a2c31}),lampM=new THREE.MeshBasicMaterial({color:0xffe08a}),kerbM=S3.M(0xbdb8ab,.9);
+// a pole stands just off the footpath, north of an east-west road and west of a north-south one, every third square
+function poleAt(x,y,across){const roadHere=(a,b)=>roadAt(a,b),sx=across?0:-1,sy=across?-1:0;
+ if(!roadHere(x,y)||(across?x:y)%3||roadHere(x+sx,y+sy)||inb(x+sx,y+sy)&&terr[I(x+sx,y+sy)]===1)return null;
+ if(!(across?roadHere(x-1,y)||roadHere(x+1,y):roadHere(x,y-1)||roadHere(x,y+1)))return null;
+ return across?[x+.2,y-.02]:[x-.02,y+.2]}
+function buildPoles(){poleL.children.forEach(o=>o.geometry.dispose());poleL.clear();const g=new THREE.Group(),wires=[];g.userData.throwaway=true;
+ const box=(w,h,d,x,y,z,m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.set(x,y,z);g.add(q)};
+ for(const across of[true,false])for(let y=0;y<N;y++)for(let x=0;x<N;x++){const a=poleAt(x,y,across);if(!a)continue;
+  box(.03,.85,.03,a[0],.425,a[1],woodM);
+  for(const h of[.8,.72])box(across?.02:.16,.018,across?.16:.02,a[0],h,a[1],armM);
+  // join to the next pole along, spanning a side road if one took its place
+  let b=null;for(let k=1;k<=6&&!b;k++){const u=across?x+k:x,v=across?y:y+k;if(!roadAt(u,v))break;if(k%3===0)b=poleAt(u,v,across)}
+  if(!b)continue;
+  for(const off of[-.065,.065])for(let k=0;k<8;k++)for(const t of[k/8,(k+1)/8])wires.push(a[0]+(b[0]-a[0])*t+(across?0:off),.81-.07*4*t*(1-t),a[1]+(b[1]-a[1])*t+(across?off:0))}
+ const post=(x,z)=>box(.025,.62,.025,x,.31,z,armM),head=(x,z,dx,dz)=>{box(dx?.14:.018,.018,dz?.14:.018,x+dx*.07,.62,z+dz*.07,armM);box(.06,.025,.06,x+dx*.15,.605,z+dz*.15,lampM)};
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!roadAt(x,y))continue;const d=divided(x,y);
+  if(d){const ax=d==='x';box(ax?1:.07,.035,ax?.07:1,x+.5,.02,y+.5,kerbM);if((ax?x:y)%2)continue;post(x+.5,y+.5);for(const k of[-1,1])head(x+.5,y+.5,ax?0:k,ax?k:0);continue}
+  if(road[I(x,y)]!==1)continue;
+  for(const ax of[true,false]){const nx=x+(ax?0:1),ny=y+(ax?1:0);if((ax?x:y)%3!==1||roadAt(nx,ny)||inb(nx,ny)&&terr[I(nx,ny)]===1||!(ax?roadAt(x-1,y)||roadAt(x+1,y):roadAt(x,y-1)||roadAt(x,y+1)))continue;
+   const lx=ax?x+.8:x+1.02,lz=ax?y+1.02:y+.8;post(lx,lz);head(lx,lz,ax?0:-1,ax?-1:0)}}
+ bake(g,poleL);
+ if(wires.length){const w=new THREE.BufferGeometry();w.setAttribute('position',new THREE.Float32BufferAttribute(wires,3));poleL.add(new THREE.LineSegments(w,wireM))}}
+buildPoles();
 const chapters=[...(c04+n04).matchAll(/id:'(c\d)'[^\n]*?name:'(\w+)'[^\n]*?col:'(#\w+)'[^\n]*?cx:([\d.]+),cy:([\d.]+)/g)];
 const spec={c1:'school',c2:'bank',c3:'tower'},labels=[];
 for(const[,id,name,col,cx,cy]of chapters){place(S3.LM_SPEC[spec[id]],+cx,+cy);labels.push([name,col,+cx,+cy,id])}
@@ -456,7 +485,7 @@ function editTile(x,y){const key=I(x,y);if(key===last_||!world.can(tool,x,y))ret
  const before=world.save(),sea_=wet(),hill=nearHill(x,y);world.apply(tool,x,y);history.push(before);if(history.length>60)history.shift();
  if(wet()!==sea_)groundDirty=true;if(hill||nearHill(x,y))hillsDirty=true;store()}
 function undo(){const j=history.pop();if(!j)return;carried=null;const sea_=wet();world.restore(j);if(wet()!==sea_)groundDirty=true;hillsDirty=true;store()}
-function rebuild(){dirty=false;paintGround();tex.needsUpdate=true;if(groundDirty)buildGround();if(hillsDirty)buildHills();groundDirty=hillsDirty=false;buildPlants();buildHouses();populate();populateCars();renderer.shadowMap.needsUpdate=true;if(lastMove)hover(lastMove)}
+function rebuild(){dirty=false;paintGround();tex.needsUpdate=true;if(groundDirty)buildGround();if(hillsDirty)buildHills();groundDirty=hillsDirty=false;buildPlants();buildHouses();buildPoles();populate();populateCars();renderer.shadowMap.needsUpdate=true;if(lastMove)hover(lastMove)}
 const square=(x,y)=>[[x,y],[x+1,y],[x,y+1],[x+1,y+1]];
 // the slopes that belong to this mountain, as a mesh: tints it where it is, or previews it somewhere else
 let peakGeo=null,peakKey='';
