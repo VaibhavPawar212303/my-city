@@ -5,7 +5,7 @@
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head><body>
 <div id="info"><div id="stat">Loading the 3D city…</div><nav id="chapters" aria-label="Chapters"><a href="/play" style="background:#15161a">← Lessons</a></nav></div>
-<div id="tools" role="toolbar" aria-label="Building tools"><button data-t="look" aria-pressed="true">Look</button><button data-t="road">Road</button><button data-t="house">House</button><button data-t="tree">Tree</button><button data-t="remove">Remove</button><button id="undo" disabled>Undo</button></div>
+<div id="tools" role="toolbar" aria-label="Building tools"><button data-t="look" aria-pressed="true">Look</button><button data-t="road">Road</button><button data-t="house">House</button><button data-t="tree">Tree</button><button data-t="move">Move</button><button data-t="remove">Remove</button><button id="undo" disabled>Undo</button></div>
 <script type="module">
 // The City of Code: the saved city (or the starting one) as a live 3D scene, built from the game's map and model code.
 import * as THREE from 'three';
@@ -59,9 +59,22 @@ const apply=(tool,x,y)=>{if(!can(tool,x,y))return false;const i=I(x,y);
  else if(occ[i]){blds.splice(occ[i]-1,1);rebuildOcc()}
  else if(rail.has(i))rail.delete(i);else if(road[i])road[i]=0;else trees.delete(i);
  return true};
+// a lifted thing is a list of squares relative to the square it was grabbed by
+const lift=(x,y)=>{if(!inb(x,y))return null;const i=I(x,y),rel=(j,v)=>({dx:j%N-x,dy:(j/N|0)-y,i:j,v});
+ if(hills.has(i))return{kind:'hill',x,y,cells:cluster(i).map(j=>rel(j,hills.get(j)))};
+ if(occ[i]){const b=blds[occ[i]-1];return{kind:'bld',x,y,b,cells:[0,1,2,3].map(k=>rel(I(b.x+(k&1),b.y+(k>>1))))}}
+ return trees.has(i)?{kind:'tree',x,y,cells:[rel(i,trees.get(i))]}:null};
+// free ground, or ground the lifted thing is leaving
+const canMove=(h,x,y)=>{const own=new Set(h.cells.map(c=>c.i));return h.cells.every(c=>{const a=x+c.dx,b=y+c.dy;if(!inb(a,b))return false;const i=I(a,b);
+  return terr[i]===0&&!road[i]&&!rail.has(i)&&!fences.has(i)&&(own.has(i)||(!occ[i]&&!hills.has(i)&&!(h.kind==='tree'&&trees.has(i))))})};
+const move=(h,x,y)=>{if((x===h.x&&y===h.y)||!canMove(h,x,y))return false;const to=h.cells.map(c=>I(x+c.dx,y+c.dy));
+ if(h.kind==='tree'){trees.delete(h.cells[0].i);trees.set(to[0],h.cells[0].v);return true}
+ if(h.kind==='bld'){h.b.x=x+h.cells[0].dx;h.b.y=y+h.cells[0].dy;rebuildOcc()}
+ else{h.cells.forEach(c=>hills.delete(c.i));h.cells.forEach((c,k)=>hills.set(to[k],c.v))}
+ to.forEach(i=>trees.delete(i));return true};
 const save=()=>JSON.stringify({v:1,t:Array.from(terr).join(''),r:Array.from(road).join(''),tr:Array.from(trees),b:blds,f:Array.from(fences),bo:Array.from(boats),m:Array.from(hills),rl:Array.from(rail)});
 const restore=j=>{const o=JSON.parse(j);road.set(Array.from(o.r,Number));trees.clear();o.tr.forEach(([k,v])=>trees.set(k,v));blds.length=0;blds.push(...o.b);fences=new Set(o.f);boats=new Set(o.bo);rail.clear();o.rl.forEach(k=>rail.add(k));hills.clear();o.m.forEach(([k,v])=>hills.set(k,v));rebuildOcc()};
-return{cluster,occ,terr,road,trees,blds,hills,rail,hash,vnoise,verge,hillH,hexMix,can,apply,save,restore,readable};`)(N,I,inb,localStorage.getItem('codelab-city-v1'),c04,n08b);
+return{lift,canMove,move,cluster,occ,terr,road,trees,blds,hills,rail,hash,vnoise,verge,hillH,hexMix,can,apply,save,restore,readable};`)(N,I,inb,localStorage.getItem('codelab-city-v1'),c04,n08b);
 const {occ,terr,road,trees,blds,hills,rail,hash,vnoise,verge,hillH,hexMix}=world;
 
 // ---- the game's own model builders, with sprite rendering switched off ----
@@ -114,15 +127,16 @@ const TY=(()=>{let best=-1,score=-1e9;for(let y=0;y<32;y++){let x=0;while(x<32&&
  return best})(),GATE=TY<0?-1:I(0,TY),PORT=-7;
 // each building faces the nearest road within 3 squares, south first; paths = the squares its path crosses
 const SIDES=[[0,1],[1,0],[-1,0],[0,-1]],links_=new Map(),paths=new Set();
-function connect(){links_.clear();paths.clear();
- for(const b of blds){let best=null;
+function linkFor(b){let best=null;
   for(const[dx,dy]of SIDES){const runs=[0,1].map(j=>{const run=[];
      for(let k=1;k<=3;k++){const x=dx?b.x+(dx>0?1+k:-k):b.x+j,y=dy?b.y+(dy>0?1+k:-k):b.y+j;if(!inb(x,y))break;const i=I(x,y);
       if(road[i])return{j,run};if(occ[i]||terr[i]!==0||hills.has(i)||rail.has(i))break;run.push(i)}
      return null}).filter(Boolean);
    if(!runs.length)continue;const len=Math.min(...runs.map(r=>r.run.length)),use=runs.filter(r=>r.run.length===len);
    if(!best||len<best.len)best={dx,dy,len,at:use.length>1?1:use[0].j+.5,tiles:use.flatMap(r=>r.run)}}
-  if(best){links_.set(b,best);best.tiles.forEach(i=>paths.add(i))}}}
+  return best}
+function connect(){links_.clear();paths.clear();
+ for(const b of blds){const best=linkFor(b);if(best){links_.set(b,best);best.tiles.forEach(i=>paths.add(i))}}}
 // a strip from the middle of the plot out through the gate to the road
 function paintPaths(){for(const[b,l]of links_){const W=.34,far=1+l.len,P='#cdbf9f';
   if(l.dy)box(b.x+l.at-W/2,l.dy>0?b.y+1:b.y+1-far,W,far,P);else box(l.dx>0?b.x+1:b.x+1-far,b.y+l.at-W/2,far,W,P)}}
@@ -410,17 +424,18 @@ const under=e=>{aim(e);return ray.intersectObjects(hits,false)[0]?.object.userDa
 let tool='look',down=null,painting=false,dirty=false,last_=-1,hillsDirty=false,groundDirty=false;
 const history=[],undoBtn=document.getElementById('undo'),floor=new THREE.Plane(new THREE.Vector3(0,1,0),0),spot=new THREE.Vector3();
 const marker=new THREE.Group();marker.visible=false;scene.add(marker);
-const flat=o=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,depthTest:false,opacity:o}),fillM=flat(.3),edgeM=flat(1);
+const flat=o=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,depthTest:false,opacity:o}),mats={};
+const matOf=(color,o,extra)=>{const k=color+':'+o+(extra?'x':'');if(!mats[k]){const m=flat(o);m.color.set(color);Object.assign(m,extra);mats[k]=m}return mats[k]};
 const cellG=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),edgeG=new THREE.PlaneGeometry(1.08,.09).rotateX(-Math.PI/2);
-function outline(cells,color){marker.clear();if(tinting){marker.add(tinting);tinting=null}fillM.color.set(color);edgeM.color.set(color);const inside=new Set(cells.map(String));
- for(const[x,y]of cells){const f=new THREE.Mesh(cellG,fillM);f.position.set(x+.5,.07,y+.5);f.renderOrder=10;marker.add(f);
-  for(const[dx,dy]of SIDES)if(!inside.has(String([x+dx,y+dy]))){const e=new THREE.Mesh(edgeG,edgeM);e.position.set(x+.5+dx*.5,.08,y+.5+dy*.5);e.rotation.y=dx?Math.PI/2:0;e.renderOrder=11;marker.add(e)}}}
+function outline(cells,color,keep){if(!keep)marker.clear();const inside=new Set(cells.map(String));
+ for(const[x,y]of cells){const f=new THREE.Mesh(cellG,matOf(color,.3));f.position.set(x+.5,.07,y+.5);f.renderOrder=10;marker.add(f);
+  for(const[dx,dy]of SIDES)if(!inside.has(String([x+dx,y+dy]))){const e=new THREE.Mesh(edgeG,matOf(color,1));e.position.set(x+.5+dx*.5,.08,y+.5+dy*.5);e.rotation.y=dx?Math.PI/2:0;e.renderOrder=11;marker.add(e)}}}
 // with Remove, point at the thing itself (a roof, a tree top, a mountain slope), not at the ground hidden behind it
 function pointed(){const h=ray.intersectObjects([...hillL.children,...houseL.children,...plantL.children.filter(m=>m.userData.tree)],false)[0];if(!h)return;
  if(h.object.parent===houseL){const t=[Math.floor(h.point.x),Math.floor(h.point.z)];return inb(...t)&&occ[I(...t)]?t:null}
  if(h.object.parent===plantL){const a=h.object.geometry.attributes.aBase,t=[Math.floor(a.getX(h.instanceId)),Math.floor(a.getZ(h.instanceId))];if(inb(...t)&&trees.has(I(...t)))return t}
  const far=i=>Math.hypot(i%N+.5-h.point.x,(i/N|0)+.5-h.point.z),i=[...hills.keys()].sort((a,b)=>far(a)-far(b))[0];return i===undefined?null:[i%N,i/N|0]}
-const tileAt=e=>{aim(e);const m=tool==='remove'&&pointed();return m||(ray.ray.intersectPlane(floor,spot)?[Math.floor(spot.x),Math.floor(spot.z)]:null)};
+const tileAt=e=>{aim(e);const m=(tool==='remove'||tool==='move'&&!carried)&&pointed();return m||(ray.ray.intersectPlane(floor,spot)?[Math.floor(spot.x),Math.floor(spot.z)]:null)};
 const wet=()=>Array.from(terr,(t,i)=>t===1&&!road[i]&&!occ[i]?1:0).join('');
 const nearHill=(x,y)=>[...hills.keys()].some(i=>Math.abs(i%N-x)<5&&Math.abs((i/N|0)-y)<5);
 const store=()=>{try{localStorage.setItem('codelab-city-v1',world.save())}catch(e){info.textContent='Could not save this change.'}undoBtn.disabled=!history.length;dirty=true};
@@ -431,34 +446,48 @@ function edit(e){const t=tileAt(e);if(!t)return;const a=from||t,n=Math.max(Math.
 function editTile(x,y){const key=I(x,y);if(key===last_||!world.can(tool,x,y))return;last_=key;
  const before=world.save(),sea_=wet(),hill=nearHill(x,y);world.apply(tool,x,y);history.push(before);if(history.length>60)history.shift();
  if(wet()!==sea_)groundDirty=true;if(hill||nearHill(x,y))hillsDirty=true;store()}
-function undo(){const j=history.pop();if(!j)return;const sea_=wet();world.restore(j);if(wet()!==sea_)groundDirty=true;hillsDirty=true;store()}
+function undo(){const j=history.pop();if(!j)return;carried=null;const sea_=wet();world.restore(j);if(wet()!==sea_)groundDirty=true;hillsDirty=true;store()}
 function rebuild(){dirty=false;paintGround();tex.needsUpdate=true;if(groundDirty)buildGround();if(hillsDirty)buildHills();groundDirty=hillsDirty=false;buildPlants();buildHouses();populate();populateCars();renderer.shadowMap.needsUpdate=true;if(lastMove)hover(lastMove)}
 const square=(x,y)=>[[x,y],[x+1,y],[x,y+1],[x+1,y+1]];
-// paint the slopes that belong to this mountain (added to the marker after its outline is rebuilt)
-const peakM=flat(.5);peakM.depthTest=true;peakM.color.set(0xff3b30);peakM.polygonOffset=true;peakM.polygonOffsetFactor=-4;peakM.side=THREE.DoubleSide;
-let peakTint=null,peakKey="",tinting=null;
-function tintPeak(peak){const src=hillL.children[0];if(!src)return;const key=src.geometry.uuid+Math.min(...peak);
+// the slopes that belong to this mountain, as a mesh: tints it where it is, or previews it somewhere else
+let peakGeo=null,peakKey='';
+function peakMesh(peak,color){const src=hillL.children[0];if(!src)return null;const key=src.geometry.uuid+':'+Math.min(...peak);
  if(key!==peakKey){peakKey=key;const own=new Set(peak),pos=src.geometry.attributes.position,idx=src.geometry.index.array,others=[...hills.keys()].filter(j=>!own.has(j)),keep=[];
   const near=(list,x,z)=>list.reduce((d,j)=>Math.min(d,(j%N+.5-x)**2+((j/N|0)+.5-z)**2),1e9);
   for(let k=0;k<idx.length;k+=3){const x=(pos.getX(idx[k])+pos.getX(idx[k+1])+pos.getX(idx[k+2]))/3,z=(pos.getZ(idx[k])+pos.getZ(idx[k+1])+pos.getZ(idx[k+2]))/3;
    if(near(peak,x,z)<=near(others,x,z))keep.push(idx[k],idx[k+1],idx[k+2])}
-  const g=new THREE.BufferGeometry();g.setAttribute("position",pos);g.setIndex(keep);if(peakTint)peakTint.geometry.dispose();peakTint=new THREE.Mesh(g,peakM);peakTint.renderOrder=9}
- tinting=peakTint}
+  if(peakGeo)peakGeo.dispose();peakGeo=new THREE.BufferGeometry();peakGeo.setAttribute('position',pos);peakGeo.setIndex(keep)}
+ const m=new THREE.Mesh(peakGeo,matOf(color,.55,{depthTest:true,polygonOffset:true,polygonOffsetFactor:-4,side:THREE.DoubleSide}));m.renderOrder=9;return m}
+// Move: the picked thing is outlined blue; its see-through copy follows the mouse, green where it fits
+let carried=null;
+function preview(h,x,y){const ok=world.canMove(h,x,y),color=ok?0x6eeb6e:0xf05046,here=h.cells.map(c=>[c.i%N,c.i/N|0]),there=h.cells.map(c=>[x+c.dx,y+c.dy]);
+ outline(here,0x2f9bff);outline(there,color,true);
+ const see=matOf(color,.55,{depthTest:true});
+ if(h.kind==='hill'){const m=peakMesh(h.cells.map(c=>c.i),color),tint=peakMesh(h.cells.map(c=>c.i),0x2f9bff);if(tint)marker.add(tint);if(m){m.position.set(x-h.x,0,y-h.y);marker.add(m)}return}
+ let g;
+ if(h.kind==='tree'){const k=h.cells[0].v;g=proto(k,()=>S3.buildTree(k)).clone();g.scale.setScalar(.24);g.position.set(x+.5,0,y+.5)}
+ else{const set=sets[h.b.t],spec=set[h.b.v%set.length];g=houses.get(spec).clone();const at={x:x+h.cells[0].dx,y:y+h.cells[0].dy};g.position.set(at.x+1,0,at.y+1);
+  const l=ok&&linkFor(at);if(l){g.rotation.y=Math.atan2(l.dx,l.dy);outline(l.tiles.map(i=>[i%N,i/N|0]),0xffd24a,true)}}
+ g.traverse(o=>{if(o.isMesh)o.material=see});marker.add(g)}
+function drop(t){if(!carried||!t)return;const before=world.save(),sea_=wet();if(!world.move(carried,t[0],t[1])){if(t[0]===carried.x&&t[1]===carried.y)carried=null;return}
+ if(carried.kind==='hill')hillsDirty=true;else if(nearHill(t[0],t[1])||nearHill(carried.x,carried.y))hillsDirty=true;
+ carried=null;history.push(before);if(history.length>60)history.shift();if(wet()!==sea_)groundDirty=true;store()}
 function hover(e){lastMove=e;if(tool==='look'){marker.visible=false;el.style.cursor=under(e)?'pointer':'grab';return}
  el.style.cursor='crosshair';const t=tileAt(e);marker.visible=!!t&&inb(t[0],t[1]);if(!marker.visible)return;
  const[x,y]=t,i=I(x,y),ok=world.can(tool,x,y);
+ if(tool==='move'){if(carried)return preview(carried,x,y);const h=world.lift(x,y);outline(h?h.cells.map(c=>[c.i%N,c.i/N|0]):[t],h?0x2f9bff:0xffffff);const m=h&&h.kind==='hill'&&peakMesh(h.cells.map(c=>c.i),0x2f9bff);if(m)marker.add(m);return}
  if(tool!=='remove')return outline(tool==='house'?square(x,y):[t],ok?0x6eeb6e:0xf05046);
  const b=occ[i]&&blds[occ[i]-1],peak=hills.has(i)?world.cluster(i):null;
- if(peak)tintPeak(peak);
+ const slopes=peak&&peakMesh(peak,0xff3b30);
  // red = what will go; white = nothing here to remove
- outline(peak?peak.map(j=>[j%N,j/N|0]):b?square(b.x,b.y):[t],ok?0xff3b30:0xffffff)}
-function pick(name){tool=name;for(const b of document.querySelectorAll('#tools [data-t]'))b.setAttribute('aria-pressed',b.dataset.t===name);
+ outline(peak?peak.map(j=>[j%N,j/N|0]):b?square(b.x,b.y):[t],ok?0xff3b30:0xffffff);if(slopes)marker.add(slopes)}
+function pick(name){tool=name;carried=null;for(const b of document.querySelectorAll('#tools [data-t]'))b.setAttribute('aria-pressed',b.dataset.t===name);
  ctl.mouseButtons={LEFT:name==='look'?THREE.MOUSE.ROTATE:null,MIDDLE:THREE.MOUSE.ROTATE,RIGHT:THREE.MOUSE.PAN};ctl.touches={ONE:name==='look'?THREE.TOUCH.ROTATE:null,TWO:THREE.TOUCH.DOLLY_PAN};marker.visible=false}
 for(const b of document.querySelectorAll('#tools [data-t]')){b.onclick=()=>pick(b.dataset.t);if(!world.readable&&b.dataset.t!=='look')b.disabled=true}
 undoBtn.onclick=undo;
-addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}else if(e.key==='Escape')pick('look')});
-el.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(tool==='look'){down=[e.clientX,e.clientY];return}painting=true;last_=-1;from=null;edit(e)});
-addEventListener('pointerup',e=>{painting=false;const id=tool==='look'&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5&&under(e);down=null;if(!id)return;if(/^c[123]$/.test(id))location.href=openUrl(id);else{soon.textContent='This chapter is coming soon.';setTimeout(()=>soon.textContent='',3000)}});
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}else if(e.key==='Escape'){if(carried){carried=null;marker.visible=false}else pick('look')}});
+el.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(tool==='look'){down=[e.clientX,e.clientY];return}if(tool==='move'){if(carried){drop(tileAt(e));down=null}else{const t=tileAt(e);carried=t&&world.lift(t[0],t[1]);down=carried?[e.clientX,e.clientY]:null}hover(e);return}painting=true;last_=-1;from=null;edit(e)});
+addEventListener('pointerup',e=>{painting=false;if(tool==='move'){if(carried&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])>8){drop(tileAt(e));hover(e)}down=null;return}const id=tool==='look'&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5&&under(e);down=null;if(!id)return;if(/^c[123]$/.test(id))location.href=openUrl(id);else{soon.textContent='This chapter is coming soon.';setTimeout(()=>soon.textContent='',3000)}});
 el.addEventListener('pointerleave',()=>{marker.visible=false;lastMove=null});
 el.addEventListener('pointermove',e=>{if(painting&&tool!=='house')edit(e);hover(e)});
 
@@ -466,6 +495,6 @@ let frames=0,last=performance.now(),prev=last;
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 renderer.setAnimationLoop(t=>{if(dirty)rebuild();if(!calm)wind.value=t/1000;{const dt=calm?0:Math.max(0,Math.min(.05,(t-prev)/1000));walk(dt);drive(dt)}prev=t;ripple.offset.set(t*.000012,t*.000007);for(const g of clouds){g.position.x+=.004;if(g.position.x>100)g.position.x=-68}
  ctl.target.x=THREE.MathUtils.clamp(ctl.target.x,-4,36);ctl.target.z=THREE.MathUtils.clamp(ctl.target.z,-4,36);ctl.update();camera.position.y=Math.max(camera.position.y,landH(camera.position.x,camera.position.z)+3);camera.lookAt(ctl.target);renderer.render(scene,camera);frames++;
- if(t-last>1000){const r=renderer.info.render;info.textContent=`City of Code · ${tool==='look'?'drag to turn, right-drag to move, wheel to zoom':'click or drag to build, middle-drag to turn, Esc to stop'}${world.readable?'':' · your saved city could not be read, so building is off'} · ${Math.round(frames*1000/(t-last))} fps · ${r.calls} draw calls · ${Math.round(r.triangles/1000)}k triangles`;frames=0;last=t}});
+ if(t-last>1000){const r=renderer.info.render;info.textContent=`City of Code · ${tool==='move'?(carried?'click a green spot to put it down, Esc to cancel':'click a house, tree or mountain to pick it up'):tool==='look'?'drag to turn, right-drag to move, wheel to zoom':'click or drag to build, middle-drag to turn, Esc to stop'}${world.readable?'':' · your saved city could not be read, so building is off'} · ${Math.round(frames*1000/(t-last))} fps · ${r.calls} draw calls · ${Math.round(r.triangles/1000)}k triangles`;frames=0;last=t}});
 }catch(e){info.textContent='The 3D preview failed to load: '+e.message;console.error(e)}
 </script></body></html>
