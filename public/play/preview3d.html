@@ -271,6 +271,37 @@ function buildLights(){lightL.children.forEach(o=>o.geometry.dispose());lightL.c
    const lx=ax?x+.8:x+1.02,lz=ax?y+1.02:y+.8;post(lx,lz);head(lx,lz,ax?0:-1,ax?-1:0)}}
  bake(g,lightL)}
 buildLights();
+// ---- hydro-electric plant: a dam on the stretch of open water nearest the city centre ----
+const turbines=[],spillway=new THREE.CanvasTexture((()=>{const l=document.createElement('canvas');l.width=l.height=64;const g=l.getContext('2d');g.fillStyle='#8fd0ee';g.fillRect(0,0,64,64);g.fillStyle='#fff';
+ for(let k=0;k<60;k++)g.fillRect(hash(k,3)*62,hash(5,k)*54,2+hash(k,k)*3,6+hash(k+2,k)*10);return l})());
+spillway.colorSpace=THREE.SRGBColorSpace;spillway.wrapS=spillway.wrapT=THREE.RepeatWrapping;
+{const open_=(x,y)=>terr[I(x,y)]===1&&!road[I(x,y)]&&!occ[I(x,y)];let at=null;
+ for(const[w,d]of[[6,4],[5,3],[4,3]]){let best=1e9;
+  for(let y=0;y<=32-d;y++)for(let x=0;x<=32-w;x++){let ok=true;for(let j=0;j<d&&ok;j++)for(let k=0;k<w&&ok;k++)ok=open_(x+k,y+j);
+   const far=Math.hypot(x+w/2-16,y+d/2-16);if(ok&&far<best){best=far;at={x,y,w,d}}}
+  if(at)break}
+ if(at){const still=new THREE.Group(),live=new THREE.Group(),size=Math.min(at.w/6,at.d/4);
+  for(const g of[still,live]){g.position.set(at.x+at.w/2,0,at.y+at.d/2);g.scale.setScalar(size)}
+  const concrete=S3.M(0xc4c0b6,.85),dark=S3.M(0x6d7078,.7),brick=S3.M(0xd9c9a3,.8),roof=S3.M(0xa8483c,.7),glass=S3.M(0x6fb4d8,.3),steel=S3.M(0x4a4d55,.5),yellow=S3.M(0xe8b830,.6),white=S3.M(0xeceae4,.5),water=S3.M(0x2f9fd8,.2);
+  const box=(w,h,d,x,y,z,m,into=still)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.set(x,y,z);into.add(q);return q};
+  // the reservoir, held higher than the water around it
+  box(5.6,.56,.18,0,.08,-1.81,concrete);for(const x of[-2.8,2.8])box(.18,.56,1.9,x,.08,-.9,concrete);box(5.45,.36,1.7,0,.11,-.95,water);
+  // the dam, its walkway rail, and the spillway gates with their piers
+  box(5.8,.62,.4,0,.11,.02,concrete);box(5.8,.04,.03,0,.52,.2,steel);for(let x=-2.8;x<=2.81;x+=.35)box(.025,.1,.025,x,.47,.2,steel);
+  const foam=new THREE.MeshBasicMaterial({map:spillway}),chute=new THREE.PlaneGeometry(.55,.95).rotateX(-Math.PI/2);
+  for(let k=0;k<4;k++){const x=-2.2+k*.8,q=new THREE.Mesh(chute,foam);q.position.set(x,.17,.6);q.rotation.x=.5;live.add(q);box(.55,.06,.42,x,.43,.02,dark)}
+  for(let k=0;k<5;k++)box(.2,.6,.85,-2.6+k*.8,.06,.5,concrete);
+  box(3.3,.03,.5,-1,-.04,1.25,white);
+  // powerhouse with water wheels, and transformers on the roof
+  box(1.8,.82,.85,1.85,.3,.66,brick);box(1.92,.09,.97,1.85,.75,.66,roof);
+  for(let x=1.2;x<2.6;x+=.32)box(.18,.2,.02,x,.52,1.09,glass);
+  for(const x of[1.35,1.85,2.35]){box(.24,.18,.24,x,.88,.6,dark);for(const dx of[-.07,.07])box(.03,.16,.03,x+dx,1.05,.6,white);
+   const wheel=new THREE.Group();wheel.position.set(x,.1,1.17);wheel.add(new THREE.Mesh(new THREE.TorusGeometry(.2,.028,6,18),steel));
+   for(let k=0;k<4;k++)box(.42,.05,.08,0,0,0,yellow,wheel).rotation.z=k*Math.PI/4;
+   live.add(wheel);turbines.push(wheel)}
+  bake(still);scene.add(live);
+  const l=document.createElement('canvas');l.width=256;l.height=64;const g=l.getContext('2d');g.fillStyle='#b77900';g.beginPath();g.roundRect(0,0,256,64,14);g.fill();g.fillStyle='#fff';g.font='800 34px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('\u26a1 POWER',128,34);
+  const t=new THREE.CanvasTexture(l);t.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,sizeAttenuation:false}));sp.scale.set(.09,.0225,1);sp.position.set(live.position.x,1.9,live.position.z);scene.add(sp)}}
 const chapters=[...(c04+n04).matchAll(/id:'(c\d)'[^\n]*?name:'(\w+)'[^\n]*?col:'(#\w+)'[^\n]*?cx:([\d.]+),cy:([\d.]+)/g)];
 const spec={c1:'school',c2:'bank',c3:'tower'},labels=[];
 for(const[,id,name,col,cx,cy]of chapters){place(S3.LM_SPEC[spec[id]],+cx,+cy);labels.push([name,col,+cx,+cy,id])}
@@ -518,7 +549,7 @@ el.addEventListener('pointermove',e=>{if(painting&&tool!=='house')edit(e);hover(
 
 let frames=0,last=performance.now(),prev=last;
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-renderer.setAnimationLoop(t=>{if(dirty)rebuild();if(!calm)wind.value=t/1000;{const dt=calm?0:Math.max(0,Math.min(.05,(t-prev)/1000));walk(dt);drive(dt)}prev=t;ripple.offset.set(t*.000012,t*.000007);for(const g of clouds){g.position.x+=.004;if(g.position.x>100)g.position.x=-68}
+renderer.setAnimationLoop(t=>{if(dirty)rebuild();if(!calm)wind.value=t/1000;{const dt=calm?0:Math.max(0,Math.min(.05,(t-prev)/1000));walk(dt);drive(dt);for(const w of turbines)w.rotation.z-=dt*2.5;spillway.offset.y+=dt*.9}prev=t;ripple.offset.set(t*.000012,t*.000007);for(const g of clouds){g.position.x+=.004;if(g.position.x>100)g.position.x=-68}
  ctl.target.x=THREE.MathUtils.clamp(ctl.target.x,-4,36);ctl.target.z=THREE.MathUtils.clamp(ctl.target.z,-4,36);ctl.update();camera.position.y=Math.max(camera.position.y,landH(camera.position.x,camera.position.z)+3);camera.lookAt(ctl.target);renderer.render(scene,camera);frames++;
  if(t-last>1000){const r=renderer.info.render;info.textContent=`City of Code · ${tool==='move'?(carried?'click a green spot to put it down, Esc to cancel':'click a house, tree or mountain to pick it up'):tool==='look'?'drag to turn, right-drag to move, wheel to zoom':'click or drag to build, middle-drag to turn, Esc to stop'}${world.readable?'':' · your saved city could not be read, so building is off'} · ${Math.round(frames*1000/(t-last))} fps · ${r.calls} draw calls · ${Math.round(r.triangles/1000)}k triangles`;frames=0;last=t}});
 }catch(e){info.textContent='The 3D preview failed to load: '+e.message;console.error(e)}
