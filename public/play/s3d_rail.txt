@@ -12,12 +12,15 @@ function train(engine,yaw){const key=engine+'_'+yaw;if(tcars[key])return tcars[k
   for(const x of[-.2,0,.2])add(rbox(.13,.09,.31,.01,GLS),x,.25,0);add(rbox(.66,.06,.33,.03,M(0xe9eef4,.6)),0,.38,0)}
  g.scale.setScalar(1.12);const root=new THREE.Group();root.add(g);root.rotation.y=yaw*Math.PI/8;
  return tcars[key]={cv:vshot(52,48,26,32,root),ax:26,ay:32}}
+// each kind of slope tree is built once; clones share its shapes
+const stree={};
+function slopeTree(pine){let t=stree[pine];if(t)return t;t=stree[pine]=new THREE.Group();t.add(at(new THREE.Mesh(new THREE.CylinderGeometry(.025,.04,.14,6),M(0x8a5e38,.9)),0,.07,0));
+ if(pine)for(let k=0;k<3;k++)t.add(at(new THREE.Mesh(new THREE.ConeGeometry(.17-k*.04,.19,9),M(k%2?0x2f8f58:0x1f6a44,.75)),0,.17+k*.1,0));
+ else{t.add(at(new THREE.Mesh(new THREE.IcosahedronGeometry(.15,1),M(0x4aa83e,.7)),0,.23,0));t.add(at(new THREE.Mesh(new THREE.IcosahedronGeometry(.1,1),M(0x7fd05c,.65)),.04,.32,.03))}
+ return t}
 // pos/col/idx: the slope mesh around one tile; trees: [x,y,z,kind,size]
 function mountain(pos,col,idx,trees,W,H,px,py){const g=new THREE.Group(),bg=new THREE.BufferGeometry(),c=new THREE.Color(),lin=[];
  col.forEach(h=>{c.setHex(h);lin.push(c.r,c.g,c.b)});bg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));bg.setAttribute('color',new THREE.Float32BufferAttribute(lin,3));bg.setIndex(idx);bg.computeVertexNormals();
  const mt=M(0xffffff,.85);mt.vertexColors=true;mt.side=THREE.DoubleSide;g.add(new THREE.Mesh(bg,mt));
- trees.forEach(([x,y,z,pine,s])=>{const t=new THREE.Group();t.add(at(new THREE.Mesh(new THREE.CylinderGeometry(.025,.04,.14,8),M(0x8a5e38,.9)),0,.07,0));
-  if(pine)for(let k=0;k<3;k++)t.add(at(new THREE.Mesh(new THREE.ConeGeometry(.17-k*.04,.19,14),M(k%2?0x2f8f58:0x1f6a44,.75)),0,.17+k*.1,0));
-  else{t.add(at(new THREE.Mesh(lumpGeo(.15,x*9),M(0x4aa83e,.7)),0,.23,0));t.add(at(new THREE.Mesh(lumpGeo(.1,z*7),M(0x7fd05c,.65)),.04,.32,.03))}
-  t.scale.setScalar(s);g.add(at(t,x,y,z))});
+ trees.forEach(([x,y,z,pine,s])=>{const t=slopeTree(pine).clone();t.scale.setScalar(s);g.add(at(t,x,y,z))});
  return{cv:vshot(W,H,px,py,g)}}
