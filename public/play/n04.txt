@@ -14,12 +14,13 @@ function plaque(c,cx,cy,L,hot){const z=plaqueSize(L),w=z[0],h=z[1],x=cx-w/2,y=cy
  c.textBaseline='middle';c.textAlign='center';c.font='700 7px Inter,system-ui,sans-serif';c.fillStyle='#fff';c.fillText(L.no+' '+L.name,cx,y+5.4);
  c.fillStyle=L.site?'#8a8473':'#b86e12';c.fillText(lmStars(L),cx,y+14.6);c.textAlign='left';c.textBaseline='alphabetic';
  c.fillStyle='#2a2438';c.beginPath();c.moveTo(cx-2,y+h);c.lineTo(cx+2,y+h);c.lineTo(cx,y+h+3);c.fill()}
-function lmAt(w){let best=null,bk=-1e9;for(const L of LM){const a=lmA(L),s=L.s,W=s.cv.width/K,H=s.cv.height/K,g=lmC(L),z=plaqueSize(L),py=g[1]-L.ph-10;
-  const inS=L.zones?L.zones.some(z=>{const gg=lmC({cx:z[0],cy:z[1]});return Math.abs(w[0]-gg[0])<=z[2]&&w[1]>=gg[1]-z[3]&&w[1]<=gg[1]+z[4]}):L.site?(Math.abs(w[0]-g[0])<=34&&Math.abs(w[1]-g[1])<=20):w[0]>=a[0]-s.ax+W*0.14&&w[0]<=a[0]-s.ax+W*0.86&&w[1]>=a[1]-s.ay+H*0.12&&w[1]<=a[1]-s.ay+H*0.95;
+function lmAt(w){let best=null,bk=-1e9;for(const L of LM){const a=lmA(L),s=L.s,W=s.cv.width/K*SC,H=s.cv.height/K*SC,g=lmC(L),z=plaqueSize(L),py=g[1]-L.ph-10;
+  const inS=L.zones?L.zones.some(z=>{const gg=lmC({cx:z[0],cy:z[1]});return Math.abs(w[0]-gg[0])<=z[2]&&w[1]>=gg[1]-z[3]&&w[1]<=gg[1]+z[4]}):L.site?(Math.abs(w[0]-g[0])<=34&&Math.abs(w[1]-g[1])<=20):w[0]>=a[0]-s.ax*SC+W*0.14&&w[0]<=a[0]-s.ax*SC+W*0.86&&w[1]>=a[1]-s.ay*SC+H*0.12&&w[1]<=a[1]-s.ay*SC+H*0.95;
   const inP=Math.abs(w[0]-g[0])<=z[0]/2+1&&w[1]>=py-z[1]/2-1&&w[1]<=py+z[1]/2+3;
   if(inS||inP){const k=DP(L.cx,L.cy)+(inP?5:0);if(k>bk){bk=k;best=L}}}return best}
 function ensureLots(){let ch=false;LOTS.forEach(r=>{for(let y=r[1];y<=r[3];y++)for(let x=r[0];x<=r[2];x++){const i=I(x,y);if(terr[i]!==2){terr[i]=2;ch=true}road[i]=0;trees.delete(i);fences.delete(i);boats.delete(i);hills.delete(i);rail.delete(i)}});
  const n=blds.length;blds=blds.filter(b=>!LOTS.some(r=>b.x<=r[2]&&b.x+1>=r[0]&&b.y<=r[3]&&b.y+1>=r[1]));if(blds.length!==n||ch){rebuildOcc();dirtyG=dirtyO=true}}
+LM.forEach(L=>{if(!L.site||L.id==='s10')L.ph*=SC});
 let hoverLM=null;
 function closePanel(){const P=$('cityPanel');if(P)P.classList.remove('on')}
 function openChapter(L){const P=$('cityPanel');if(!P)return;

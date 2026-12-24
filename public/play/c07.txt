@@ -101,8 +101,8 @@ function hillSprite(x,y){const S=0.25,V=(gx,gy)=>{const wx=gx*S+(hash(gx,gy+31)-
   if(h>2&&h<22&&r<0.22){const t=TREES[r<0.15?'p':'g'],z=0.34+r,mx=(A.p[0]+C.p[0])/2,my=(A.p[1]+C.p[1])/2;c.drawImage(t.cv,mx-t.ax*z,my-t.ay*z,t.cv.width/K*z,t.cv.height/K*z)}});
  return{cv,x0,y0}}
 function rebuildObjs(){
- const o=[];const pushImg=(k,x,y,s)=>{const a=P(x,y);o.push({k,sx:a[0],sy:a[1],im:s.cv,ax:s.ax,ay:s.ay})};
- const pushBig=(cx,cy,s,w,d,dk)=>{const q=RT(cx,cy),r=ROT%2,hw=(s.centered?s.w:r?d:w)/2,hd=(s.centered?s.d:r?w:d)/2;o.push({box:[q[0]-hw,q[1]-hd,q[0]+hw,q[1]+hd],k:q[0]+q[1]+dk,sx:s.centered?Math.round(OX+(q[0]-q[1])*16):Math.round(OX+(q[0]-q[1])*16-(w-d)*8),sy:s.centered?Math.round(OY+(q[0]+q[1])*8):Math.round(OY+(q[0]+q[1])*8-(w+d)*4),im:s.cv,ax:s.ax,ay:s.ay})};
+ const o=[];const pushImg=(k,x,y,s)=>{const a=P(x,y);o.push({tree:1,k,sx:a[0],sy:a[1],im:s.cv,ax:s.ax,ay:s.ay})};
+ const pushBig=(cx,cy,s,w,d,dk)=>{const q=RT(cx,cy),r=ROT%2,hw=(s.centered?s.w:r?d:w)/2,hd=(s.centered?s.d:r?w:d)/2;o.push({p:[OX+(q[0]-q[1])*16,OY+(q[0]+q[1])*8],box:[q[0]-hw,q[1]-hd,q[0]+hw,q[1]+hd],k:q[0]+q[1]+dk,sx:s.centered?Math.round(OX+(q[0]-q[1])*16):Math.round(OX+(q[0]-q[1])*16-(w-d)*8),sy:s.centered?Math.round(OY+(q[0]+q[1])*8):Math.round(OY+(q[0]+q[1])*8-(w+d)*4),im:s.cv,ax:s.ax,ay:s.ay})};
  pushBig(BX+1.5,BY+1.05,BANKS,3,2.1,2.55);LM.forEach(L=>{if(L.id!=='c2')pushBig(L.cx,L.cy,L.s,L.w,L.d,L.dk)});{const q=P(BX+3.2,BY+2.1);o.push({k:DP(BX+3.2,BY+2.1)+0.4,sx:q[0],sy:q[1],im:ATMS.cv,ax:ATMS.ax,ay:ATMS.ay})}
  o.push({k:DP(12,12)+0.3,sx:P(12,12)[0],sy:P(12,12)[1],fn:(c,t,a)=>{ell(c,a[0],a[1]+4,16,8,'#a59d84');ell(c,a[0],a[1],16,8,'#cfc7ae');ell(c,a[0],a[1],13,6,'#4aa8e8');ell(c,a[0],a[1]+1,9,4,'#7cc8f2');
   c.fillStyle='#d9d1b8';c.fillRect(a[0]-1,a[1]-12,3,12);ell(c,a[0],a[1]-12,5,2,'#d9d1b8');ell(c,a[0],a[1]-12,3,1,'#7cc8f2');
@@ -114,19 +114,19 @@ function rebuildObjs(){
   o.push({k:DP(lx,ly)+0.45,sx:a[0],sy:a[1],fn:(c,t,a)=>{ell(c,a[0],a[1]+1,3,1,'#5a5f69');c.fillStyle='#737a87';c.fillRect(a[0],a[1]-26,2,26);c.fillStyle='#8b93a0';c.fillRect(a[0],a[1]-26,1,26);
    line(c,[a[0]+1,a[1]-26],[a[0]+1+ex,a[1]-26+ey],'#737a87');ell(c,a[0]+1+ex,a[1]-25+ey,3,2,'#ffe9a0');c.fillStyle='#fff7d0';c.fillRect(a[0]+ex,a[1]-26+ey,1,1)}})}
  fences.forEach(i=>{const x=i%N,y=(i/N)|0,a=P(x+0.5,y+0.5),nb=[];if(fences.has(I(x+1,y))&&x+1<N)nb.push(P(x+1.5,y+0.5));if(fences.has(I(x,y+1))&&y+1<N)nb.push(P(x+0.5,y+1.5));
-  o.push({k:DP(x+0.5,y+0.5)+0.3,sx:a[0],sy:a[1],fn:(c,t,a)=>{const X=a[0],Y=a[1];
+  o.push({full:1,k:DP(x+0.5,y+0.5)+0.3,sx:a[0],sy:a[1],fn:(c,t,a)=>{const X=a[0],Y=a[1];
    c.fillStyle='rgba(0,0,0,.22)';c.fillRect(X-2,Y,5,1);
    nb.forEach(q=>{const ddx=q[0]-X,ddy=q[1]-Y;for(const h of[8,4]){line(c,[X,Y-h],[X+ddx,Y-h+ddy],'#c79a5c');line(c,[X,Y-h+1],[X+ddx,Y-h+1+ddy],'#8d6a3a')}});
    c.fillStyle='#b58b52';c.fillRect(X-1,Y-10,3,10);c.fillStyle='#8d6a3a';c.fillRect(X+1,Y-10,1,10);c.fillStyle='#e0b878';c.fillRect(X-1,Y-11,3,1)}})});
  boats.forEach(i=>{const x=i%N,y=(i/N)|0,a=P(x+0.5,y+0.5);o.push({k:DP(x+0.5,y+0.5)+0.1,sx:a[0],sy:a[1],fn:(c,t,a)=>boatDraw(c,t,a,i)})});
- hills.forEach((l,i)=>{const x=i%N,y=(i/N)|0,q=RT(x+0.5,y+0.5),a=P(x+0.5,y+0.5),d3=S3&&S3.mountain,m=d3?hillMesh(x,y):hillSprite(x,y);if(m)o.push({box:[q[0]-0.5,q[1]-0.5,q[0]+0.5,q[1]+0.5],k:q[0]+q[1]+0.3,sx:a[0],sy:a[1],im:m.cv,ax:d3?m.px:a[0]-m.x0,ay:d3?m.py:a[1]-m.y0})});
+ hills.forEach((l,i)=>{const x=i%N,y=(i/N)|0,q=RT(x+0.5,y+0.5),a=P(x+0.5,y+0.5),d3=S3&&S3.mountain,m=d3?hillMesh(x,y):hillSprite(x,y);if(m)o.push({full:1,box:[q[0]-0.5,q[1]-0.5,q[0]+0.5,q[1]+0.5],k:q[0]+q[1]+0.3,sx:a[0],sy:a[1],im:m.cv,ax:d3?m.px:a[0]-m.x0,ay:d3?m.py:a[1]-m.y0})});
  siteStatic(o,pushBig);
  blds.forEach(b=>{const s=BSET[b.t][b.v];pushBig(b.x+1,b.y+1,s,s.w,s.d,1.8)});
  trees.forEach((k,i)=>{const x=i%N,y=(i/N)|0,tx=x+0.25+hash(x,y)*0.5,ty=y+0.25+hash(y,x)*0.5;pushImg(DP(tx,ty)+0.4,tx,ty,TREES[k])});
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!(road[I(x,y)]&&terr[I(x,y)]===1))continue;const ax=roadAt(x-1,y)||roadAt(x+1,y)?'x':'y';
   const rails=ax==='x'?[[x,y,x+1,y,x+y+0.4],[x,y+1,x+1,y+1,x+y+1.6]]:[[x,y,x,y+1,x+y+0.4],[x+1,y,x+1,y+1,x+y+1.6]];
   rails.forEach(r=>{const a=P(r[0],r[1],5),b=P(r[2],r[3],5),a2=P(r[0],r[1],4),b2=P(r[2],r[3],4),p0=P(r[0],r[1]),p1=P(r[2],r[3]);
-   o.push({k:DP((r[0]+r[2])/2,(r[1]+r[3])/2)+0.1,sx:a[0],sy:a[1],fn:c=>{line(c,a,b,'#6b4a2b');line(c,a2,b2,'#8d6a3a');c.fillStyle='#6b4a2b';c.fillRect(p0[0],p0[1]-6,2,6);c.fillRect(p1[0],p1[1]-6,2,6)}})})}
+   o.push({full:1,k:DP((r[0]+r[2])/2,(r[1]+r[3])/2)+0.1,sx:a[0],sy:a[1],fn:c=>{line(c,a,b,'#6b4a2b');line(c,a2,b2,'#8d6a3a');c.fillStyle='#6b4a2b';c.fillRect(p0[0],p0[1]-6,2,6);c.fillRect(p1[0],p1[1]-6,2,6)}})})}
  o.sort((a,b)=>a.k-b.k);OBJ=o;dirtyO=false}
 // ---------- agents ----------
 let cars=[],folks=[],bikers=[];

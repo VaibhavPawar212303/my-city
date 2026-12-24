@@ -57,7 +57,7 @@ function siteStatic(o,pushBig){
  [[9.3,2.0],[14.5,2.0],[14.5,6.3],[9.3,6.3],[1.4,6.6],[8.8,6.9],[4.6,6.9]].forEach(p=>add(p[0],p[1],coneDraw,0.5));
  // barrier fence along the south and west edge
  const rail=(x0,y0,x1,y1)=>{const a=P(x0,y0,6),b=P(x1,y1,6),a2=P(x0,y0,3),b2=P(x1,y1,3),p0=P(x0,y0),p1=P(x1,y1);
-  o.push({k:DP((x0+x1)/2,(y0+y1)/2)+0.2,sx:a[0],sy:a[1],fn:c=>{line(c,a,b,'#e8624a');line(c,a2,b2,'#fffdf8');c.fillStyle='#8a8f98';c.fillRect(p0[0],p0[1]-8,2,8);c.fillRect(p1[0],p1[1]-8,2,8)}})};
+  o.push({full:1,k:DP((x0+x1)/2,(y0+y1)/2)+0.2,sx:a[0],sy:a[1],fn:c=>{line(c,a,b,'#e8624a');line(c,a2,b2,'#fffdf8');c.fillStyle='#8a8f98';c.fillRect(p0[0],p0[1]-8,2,8);c.fillRect(p1[0],p1[1]-8,2,8)}})};
  for(let x=1;x<15;x++)rail(x,7,x+1,7);for(let y=0;y<7;y++)rail(1,y,1,y+1)}
 function siteItems(t,items){const s=t/1000;
  const ex=P(EXC.x,EXC.y);items.push({k:DP(EXC.x,EXC.y)+0.3,sx:ex[0],sy:ex[1],fn:excavatorDraw});
