@@ -42,9 +42,9 @@ blds=blds.filter(b=>!LOTS.some(r=>b.x<=r[2]&&b.x+1>=r[0]&&b.y<=r[3]&&b.y+1>=r[1]
 const verge=(x,y)=>inb(x,y)&&terr[I(x,y)]===0&&!road[I(x,y)]&&!occ[I(x,y)]&&!hills.has(I(x,y))&&!rail.has(I(x,y));
 ${between(c07,'function hillH(','// the same tile as a soft 3D mesh')}
 // same rules as the game's tools
-const fits=(x,y)=>{for(let j=0;j<2;j++)for(let k=0;k<2;k++)if(!free(x+k,y+j)||fences.has(I(x+k,y+j))||near(x+k,y+j,road))return false;return true};
+const fits=(x,y)=>{for(let j=0;j<2;j++)for(let k=0;k<2;k++)if(!free(x+k,y+j)||fences.has(I(x+k,y+j)))return false;return true};
 const can=(tool,x,y)=>{if(!inb(x,y))return false;const i=I(x,y);
- if(tool==='road')return terr[i]!==2&&terr[i]!==1&&!near(x,y,occ)&&!road[i]&&!hills.has(i);
+ if(tool==='road')return terr[i]!==2&&terr[i]!==1&&!occ[i]&&!road[i]&&!hills.has(i);
  if(tool==='house')return fits(x,y);
  if(tool==='tree')return free(x,y)&&!fences.has(i)&&!trees.has(i);
  return !!(occ[i]||rail.has(i)||road[i]||trees.has(i)||hills.has(i))};
@@ -105,7 +105,21 @@ const PX=32,cv=document.createElement('canvas');cv.width=cv.height=N*PX;const c=
 const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x*PX,y*PX,w*PX,h*PX)};
 const roadAt=(x,y)=>inb(x,y)&&road[I(x,y)];
 const ground_=(x,y)=>occ[I(x,y)]&&terr[I(x,y)]===1?0:terr[I(x,y)];
-function paintGround(){for(let y=0;y<N;y++)for(let x=0;x<N;x++){const t=ground_(x,y),r=road[I(x,y)];
+// each building faces the nearest road within 3 squares, south first; paths = the squares its path crosses
+const SIDES=[[0,1],[1,0],[-1,0],[0,-1]],links_=new Map(),paths=new Set();
+function connect(){links_.clear();paths.clear();
+ for(const b of blds){let best=null;
+  for(const[dx,dy]of SIDES){const runs=[0,1].map(j=>{const run=[];
+     for(let k=1;k<=3;k++){const x=dx?b.x+(dx>0?1+k:-k):b.x+j,y=dy?b.y+(dy>0?1+k:-k):b.y+j;if(!inb(x,y))break;const i=I(x,y);
+      if(road[i])return{j,run};if(occ[i]||terr[i]!==0||hills.has(i)||rail.has(i))break;run.push(i)}
+     return null}).filter(Boolean);
+   if(!runs.length)continue;const len=Math.min(...runs.map(r=>r.run.length)),use=runs.filter(r=>r.run.length===len);
+   if(!best||len<best.len)best={dx,dy,len,at:use.length>1?1:use[0].j+.5,tiles:use.flatMap(r=>r.run)}}
+  if(best){links_.set(b,best);best.tiles.forEach(i=>paths.add(i))}}}
+// a strip from the middle of the plot out through the gate to the road
+function paintPaths(){for(const[b,l]of links_){const W=.34,far=1+l.len,P='#cdbf9f';
+  if(l.dy)box(b.x+l.at-W/2,l.dy>0?b.y+1:b.y+1-far,W,far,P);else box(l.dx>0?b.x+1:b.x+1-far,b.y+l.at-W/2,far,W,P)}}
+function paintGround(){connect();for(let y=0;y<N;y++)for(let x=0;x<N;x++){const t=ground_(x,y),r=road[I(x,y)];
   const grass=t===0&&!r;
  if(!grass)box(x,y,1,1,r?(t===1?'#a9814f':'#5d626b'):t===1?'#2f8fd0':t===3?'#e3c68f':t===2?((x>=1&&x<=14&&y<=6)?'#bd9b68':'#cbc6ba'):'#cbc6ba');
  if(grass)for(let j=0;j<4;j++)for(let k=0;k<4;k++){const n=vnoise((x+k/4)*.45,(y+j/4)*.45);c.fillStyle=`rgb(${90+38*n|0},${148+36*n|0},${64+20*n|0})`;c.fillRect((x+k/4)*PX,(y+j/4)*PX,PX/4,PX/4)}
@@ -116,7 +130,8 @@ function paintGround(){for(let y=0;y<N;y++)for(let x=0;x<N;x++){const t=ground_(
   for(const sx of[-1,1])for(const sy of[-1,1])if(!(roadAt(x+sx,y)&&roadAt(x,y+sy)&&roadAt(x+sx,y+sy)))box(x+(sx>0?.8:0),y+(sy>0?.8:0),.2,.2,P)}
  if(r&&t!==1){const h=roadAt(x-1,y)||roadAt(x+1,y),v=roadAt(x,y-1)||roadAt(x,y+1);
   if(h&&!v)box(x+.3,y+.47,.4,.06,'#efe6c8');else if(v&&!h)box(x+.47,y+.3,.06,.4,'#efe6c8')}
- if(rail.has(I(x,y))){const v=rail.has(I(x,y-1))||rail.has(I(x,y+1));for(const q of[.34,.62])v?box(x+q,y,.05,1,'#3a3f4a'):box(x,y+q,1,.05,'#3a3f4a')}}}
+ if(rail.has(I(x,y))){const v=rail.has(I(x,y-1))||rail.has(I(x,y+1));for(const q of[.34,.62])v?box(x+q,y,.05,1,'#3a3f4a'):box(x,y+q,1,.05,'#3a3f4a')}}
+ paintPaths()}
 paintGround();
 const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
 const landM=new THREE.MeshStandardMaterial({map:tex,roughness:.95});
@@ -173,12 +188,12 @@ function plant(proto,spots,bend=.07,into=plantL){if(!spots.length)return;proto.u
 const protos={},proto=(k,make)=>protos[k]||(protos[k]=make());
 function buildPlants(){empty(plantL);
 plant(S3.slopeTree(1),pine);plant(S3.slopeTree(0),leaf);
-const kinds={};for(const[i,k]of trees){const x=i%N,y=(i/N)|0;(kinds[k]=kinds[k]||[]).push({x:x+.3+hash(x,y)*.4,y:0,z:y+.3+hash(y,x)*.4,s:.2+hash(x+2,y+8)*.08})}
+const kinds={};for(const[i,k]of trees){if(paths.has(i))continue;const x=i%N,y=(i/N)|0;(kinds[k]=kinds[k]||[]).push({x:x+.3+hash(x,y)*.4,y:0,z:y+.3+hash(y,x)*.4,s:.2+hash(x+2,y+8)*.08})}
 for(const k in kinds)plant(proto(k,()=>S3.buildTree(k)),kinds[k]);
 
 // grass tufts and flowers on open grass
 {const tufts=[],blooms={'#ffffff':[],'#ffd24a':[],'#ff8fb3':[]},cols=Object.keys(blooms);
- for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!verge(x,y)||trees.has(I(x,y)))continue;
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!verge(x,y)||trees.has(I(x,y))||paths.has(I(x,y)))continue;
   for(let k=0;k<3;k++)if(hash(x*5+k,y*7)<.6)tufts.push({x:x+.1+hash(x+k,y)*.8,y:0,z:y+.1+hash(x,y+k)*.8,s:.7+hash(k+x,y+3)*.7});
   if(hash(x+9,y+4)<.16)for(let k=0;k<4;k++)blooms[cols[(hash(x,y+31)*3)|0]].push({x:x+.3+hash(x+k,y+8)*.4,y:0,z:y+.3+hash(x+8,y+k)*.4,s:1})}
  const tuft=new THREE.Group(),blade=S3.M(0x5f9a3e,.9);
@@ -195,10 +210,18 @@ function place(spec,cx,cz,into=town){const g=S3.buildB(spec,true);if(spec.x3)spe
  const root=new THREE.Group();g.position.set(-spec.w/2,0,-spec.d/2);root.add(g);root.scale.setScalar(.65);root.position.set(cx,0,cz);into.add(root);return root}
 const sets={house:S3.BH,shop:S3.BS,apt:S3.BA,tower:S3.BT,station:S3.BST};
 const houses=new Map();
+const wallM=S3.M(0xe4dac4,.9),capM=S3.M(0x9c6b4a,.8);
+// a low compound wall round a 2x2 plot, with a gate where the path leaves
+function compound(into,b,l){const lo=.07,hi=1.93,gate=.22;
+ for(const[dx,dy]of SIDES){const open=l?l.dx===dx&&l.dy===dy:dy>0,mid=l?l.at:1,along=dy!==0,fixed=(along?dy:dx)>0?hi:lo;
+  const piece=(a,z)=>{if(z-a<.05)return;const c=(a+z)/2,n=z-a;for(const[m,h,t,y]of[[wallM,.11,.045,0],[capM,.02,.065,.11]]){
+     const q=new THREE.Mesh(new THREE.BoxGeometry(along?n:t,h,along?t:n),m);q.position.set(b.x+(along?c:fixed),y+h/2,b.y+(along?fixed:c));into.add(q)}};
+  const post=c=>{const q=new THREE.Mesh(new THREE.BoxGeometry(.085,.18,.085),capM);q.position.set(b.x+(along?c:fixed),.09,b.y+(along?fixed:c));into.add(q)};
+  if(open){piece(lo,mid-gate);piece(mid+gate,hi);post(mid-gate);post(mid+gate)}else piece(lo,hi);post(lo);post(hi)}}
 function buildHouses(){empty(houseL);const g=new THREE.Group();g.userData.throwaway=true;
  for(const b of blds){const set=sets[b.t];if(!set)continue;const spec=set[b.v%set.length];let p=houses.get(spec);
   if(!p){p=place(spec,0,0,new THREE.Group());houses.set(spec,p)}
-  const q=p.clone();q.traverse(o=>{if(o.isMesh)o.geometry=o.geometry.clone()});q.position.set(b.x+1,0,b.y+1);g.add(q)}
+  const q=p.clone();q.traverse(o=>{if(o.isMesh)o.geometry=o.geometry.clone()});q.position.set(b.x+1,0,b.y+1);const l=links_.get(b);if(l)q.rotation.y=Math.atan2(l.dx,l.dy);g.add(q);if(b.t==='house')compound(g,b,l)}
  bake(g,houseL)}
 buildHouses();
 const chapters=[...(c04+n04).matchAll(/id:'(c\d)'[^\n]*?name:'(\w+)'[^\n]*?col:'(#\w+)'[^\n]*?cx:([\d.]+),cy:([\d.]+)/g)];
