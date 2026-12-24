@@ -5,7 +5,7 @@
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head><body>
 <div id="info"><div id="stat">Loading the 3D city…</div><nav id="chapters" aria-label="Chapters"><a href="/play" style="background:#15161a">← Lessons</a></nav></div>
-<div id="tools" role="toolbar" aria-label="Building tools"><button data-t="look" aria-pressed="true">Look</button><button data-t="road">1-lane road</button><button data-t="road2">2-lane road</button><button data-t="rail">Rail</button><button data-t="tunnel">Tunnel</button><button data-t="land">Land</button><button id="longer">Station +</button><button id="shorter">Station −</button><button data-t="house">House</button><button data-t="tree">Tree</button><button data-t="move">Move</button><button data-t="remove">Remove</button><button id="undo" disabled>Undo</button></div>
+<div id="tools" role="toolbar" aria-label="Building tools"><button data-t="look" aria-pressed="true">Look</button><button data-t="road">1-lane road</button><button data-t="road2">2-lane road</button><button data-t="rail">Rail</button><button data-t="tunnel">Tunnel</button><button data-t="land">Land</button><button data-t="station">New station</button><button id="longer">Station +</button><button id="shorter">Station −</button><button data-t="house">House</button><button data-t="tree">Tree</button><button data-t="move">Move</button><button data-t="remove">Remove</button><button id="undo" disabled>Undo</button></div>
 <script type="module">
 // The City of Code: the saved city (or the starting one) as a live 3D scene, built from the game's map and model code.
 import * as THREE from 'three';
@@ -376,7 +376,7 @@ function person(o={}){const l={...looks(),...o.look},g=new THREE.Group(),top=new
  // limbs come as left leg, left arm, right leg, right arm
  return{g,top,limbs,size:l.size*(o.size||1)}}
 // the same person as one shape, for those who stay put
-function still_(o,x,y,z,turn=0){const q=person(o),m=new THREE.Mesh(flatten(q.g),paintM);m.position.set(x,y,z);m.rotation.y=turn;m.scale.setScalar(q.size);stationG.add(m)}
+function still_(into,o,x,y,z,turn=0){const q=person(o),m=new THREE.Mesh(flatten(q.g),paintM);m.position.set(x,y,z);m.rotation.y=turn;m.scale.setScalar(q.size);into.add(m)}
 
 // ---- railway station, rails and a train that calls there ----
 const RZ=-3.5,WEST=-12,EAST=44,HOME={x0:6,r:-4,w:8};
@@ -384,17 +384,22 @@ const RZ=-3.5,WEST=-12,EAST=44,HOME={x0:6,r:-4,w:8};
 // A new city starts with one line from a tunnel in the west to a tunnel in the east
 const K=(x,y)=>x+','+y,NZ=(x,y)=>y<0&&(x>=-3&&x<38&&y>=-9||y===-4&&x>=WEST-1&&x<=EAST);
 const north=new Set(extras.north||Array.from({length:EAST-WEST},(_,k)=>K(WEST+k,-4))),tunnels=new Set(extras.tunnels||[K(WEST-1,-4),K(EAST,-4)]);
-let station={w:8,...(extras.station||HOME)};
-const footprint=st=>{const out=[];for(let j=-3;j<1;j++)for(let k=0;k<st.w;k++)out.push([st.x0+k,st.r+j]);return out};
+// up to MAXS stations; Move, Station + and Station − act on the selected one
+const MAXS=4,footprint=st=>{const out=[];for(let j=-3;j<1;j++)for(let k=0;k<st.w;k++)out.push([st.x0+k,st.r+j]);return out};
+let stations=[],sel=0;const station=()=>stations[sel];
+const inFootprint=(st,x,y)=>x>=st.x0&&x<st.x0+st.w&&y<=st.r&&y>st.r-4;
 const stationTiles=[],tunnelTiles=[];
 const claim=()=>{for(const i of[...stationTiles,...tunnelTiles])world.blocked.delete(i);stationTiles.length=tunnelTiles.length=0;
- for(const[x,y]of footprint(station))if(inb(x,y))stationTiles.push(I(x,y));
+ for(const st of stations)for(const[x,y]of footprint(st))if(inb(x,y))stationTiles.push(I(x,y));
  for(const t of tunnels){const[x,y]=t.split(',').map(Number);if(inb(x,y))tunnelTiles.push(I(x,y))}
  for(const i of[...stationTiles,...tunnelTiles])world.blocked.add(i)};
-const stationFits=st=>{const own=new Set(stationTiles);return footprint(st).every(([x,y])=>{if(tunnels.has(K(x,y)))return false;
- if(!inb(x,y))return NZ(x,y)&&(y===st.r||!north.has(K(x,y)));
- const i=I(x,y);return terr[i]===0&&!road[i]&&!occ[i]&&!hills.has(i)&&(y===st.r||!rail.has(i))&&(own.has(i)||!world.blocked.has(i))})};
-if(!stationFits(station))station=HOME;
+// self is the number of the station being moved or resized; -1 for a new one
+const stationFits=(st,self)=>{const others=stations.filter((_,n)=>n!==self),own=new Set();if(stations[self])for(const[x,y]of footprint(stations[self]))if(inb(x,y))own.add(I(x,y));
+ return footprint(st).every(([x,y])=>{if(tunnels.has(K(x,y))||others.some(o=>inFootprint(o,x,y)))return false;
+  if(!inb(x,y))return NZ(x,y)&&(y===st.r||!north.has(K(x,y)));
+  const i=I(x,y);return terr[i]===0&&!road[i]&&!occ[i]&&!hills.has(i)&&(y===st.r||!rail.has(i))&&(own.has(i)||!world.blocked.has(i))})};
+for(const st of extras.stations||[extras.station||HOME]){const one={w:8,...st};if(stations.length<MAXS&&stationFits(one,-1))stations.push(one)}
+if(!stations.length)stations=[HOME];
 claim();
 const gravel=S3.M(0x8f887c,1),timber=S3.M(0x6b4a2f,.9),iron=S3.M(0x565b66,.4),stone=S3.M(0xc9c3b6,.9),edge=S3.M(0xf2c040,.6),dark=S3.M(0x1d1f24,.8),glass=S3.M(0x8fd0ee,.3),red=S3.M(0xb9473f,.6),cream=S3.M(0xece4cf,.6),blue=S3.M(0x2d5f94,.6),green=S3.M(0x3d7d5a,.7),roofing=S3.M(0x2f5d8a,.55);
 const block=(into,w,h,d,x,y,z,m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.set(x,y,z);into.add(q);return q};
@@ -406,12 +411,13 @@ function portal(into,x,z,dx,dz){const g=new THREE.Group();g.position.set(x,0,z);
  const hill=new THREE.Mesh(new THREE.IcosahedronGeometry(1,1),mound);hill.scale.set(.85,1.5,1.25);hill.position.set(-.95,.15,0);g.add(hill)}
 
 // the station itself, built around its own track so that it can be picked up and put down
+function makeStation(){
 const stationG=new THREE.Group();scene.add(stationG);
 let signalStop,signalGo;
 const endG=new THREE.Group(),moreG=new THREE.Group();stationG.add(endG,moreG);
 // extra platform, roof, fence and benches on both sides of a lengthened station
 let built=8;
-function buildEnds(){const e=(station.w-8)/2;endG.position.x=e;if(station.w===built)return;built=station.w;
+function buildEnds(w){const e=(w-8)/2;endG.position.x=e;if(w===built)return;built=w;
  moreG.children.forEach(o=>o.geometry.dispose());moreG.clear();if(!e)return;
  const g=new THREE.Group(),box=(w,h,d,x,y,z,m)=>block(g,w,h,d,x,y,z,m);g.userData.throwaway=true;
  for(const side of[-1,1]){const mid=side*(4+e/2),end=side*(3.8+e);
@@ -439,9 +445,9 @@ function buildEnds(){const e=(station.w-8)/2;endG.position.x=e;if(station.w===bu
  box(.3,.09,.02,-3.55,.69,-1.1,cream);for(const x of[-.08,0,.08])box(.05,.025,.006,-3.55+x,.69,-1.087,blue);
  bake(still,stationG);
  // passengers on the benches, a queue at the booth, a parent with a child, and the station master
- for(const x of[-3.32,-2.02,1.8,3.18])still_({sit:true},x,.1,-.875);
- still_({},-3.55,.13,-.99,Math.PI);still_({},-3.55,.13,-.83,Math.PI);still_({},2.3,.13,-.66,-.3);still_({size:.65},2.4,.13,-.64,-.3);
- still_({look:{shirt:'#1f2b4d',pants:'#1f2b4d'}},3.75,.13,-.5);endG.add(stationG.children[stationG.children.length-1]);
+ for(const x of[-3.32,-2.02,1.8,3.18])still_(stationG,{sit:true},x,.1,-.875);
+ still_(stationG,{},-3.55,.13,-.99,Math.PI);still_(stationG,{},-3.55,.13,-.83,Math.PI);still_(stationG,{},2.3,.13,-.66,-.3);still_(stationG,{size:.65},2.4,.13,-.64,-.3);
+ still_(stationG,{look:{shirt:'#1f2b4d',pants:'#1f2b4d'}},3.75,.13,-.5);endG.add(stationG.children[stationG.children.length-1]);
  {const post=new THREE.Group(),b=(w,h,d,x,y,z,m)=>block(post,w,h,d,x,y,z,m);
   b(.008,.16,.008,3.82,.34,-.49,timber);b(.08,.05,.006,3.865,.39,-.49,green);b(.035,.8,.035,4,.4,-.34,dark);b(.11,.2,.08,4,.86,-.34,dark);bake(post,endG)}
  const lamp=(y,c)=>{const q=new THREE.Mesh(new THREE.SphereGeometry(.033,8,6),new THREE.MeshBasicMaterial({color:c}));q.position.set(4,y,-.29);endG.add(q);return q};
@@ -454,21 +460,24 @@ const riders=Array.from({length:14},(_,n)=>{const who=person(),m=new THREE.Group
  const blob=new THREE.Mesh(shadow.geometry,shadow.material);m.add(shape(who.top),blob);m.scale.setScalar(who.size);stationG.add(m);
  const off=n>=9,spot=[(n%2?1:-1)*(1.7+(n%9)*.22),-.55-(n%3)*.12],door=[((n%5)-2)*.12,-1.05];
  m.position.set(spot[0],.13,spot[1]);m.visible=!off;return{m,limbs,off,spot,door,to:null,phase:n,step:n}});
-function walkRiders(dt,stopped){for(const p of riders){const at=p.m.position;
+function walkRiders(dt,stopped,clock){for(const p of riders){const at=p.m.position;
  // when a train pulls in: some step aboard, others step off; when it has gone, new ones arrive
  if(stopped&&!p.here){if(p.off){at.x=(p.phase-11.5)*.55;at.z=-.4;p.m.visible=true;p.to=p.door}else p.to=[p.spot[0],-.4]}
  if(!stopped&&p.here&&!p.off){at.x=p.door[0];at.z=p.door[1];p.m.visible=true;p.to=p.spot}
  p.here=stopped;
  if(p.to)p.step+=dt*PACE*22/p.m.scale.x;const swing=p.to?Math.sin(p.step)*.55:0;
  p.limbs.forEach((q,k)=>q.rotation.x=[swing,-swing*.8,-swing,swing*.8][k]);at.y=.13+(p.to?Math.abs(Math.cos(p.step))*.006:0);
- if(!p.to){p.m.rotation.y=Math.sin(p.phase+ride.clock*.6)*.5;continue}
+ if(!p.to){p.m.rotation.y=Math.sin(p.phase+clock*.6)*.5;continue}
  const dx=p.to[0]-at.x,dz=p.to[1]-at.z,d=Math.hypot(dx,dz),step=dt*PACE;
  if(d<=step){at.x=p.to[0];at.z=p.to[1];if(p.to===p.door||p.to[1]===-.4)p.m.visible=false;p.to=null}
  else{at.x+=dx/d*step;at.z+=dz/d*step;p.m.rotation.y=Math.atan2(dx,dz)}}}
 
+return{g:stationG,buildEnds,walkRiders,lamps:on=>{signalStop.visible=on;signalGo.visible=!on}}}
+const units=[];
+
 // rails the player lays, plus the station's own track when it stands inside the city
 const railL=layer(),SIDE4=[[1,0],[0,1],[-1,0],[0,-1]];
-const ownTrack=(x,y)=>y===station.r&&x>=station.x0&&x<station.x0+station.w;
+const ownTrack=(x,y)=>stations.some(st=>y===st.r&&x>=st.x0&&x<st.x0+st.w);
 const hasRail=(x,y)=>ownTrack(x,y)||tunnels.has(K(x,y))||(inb(x,y)?rail.has(I(x,y)):north.has(K(x,y)));
 function buildRails(){railL.children.forEach(o=>o.geometry.dispose());railL.clear();const g=new THREE.Group();g.userData.throwaway=true;
  const piece=(w,h,a,b,side,y,m,len)=>{const dx=b[0]-a[0],dz=b[1]-a[1],d=Math.hypot(dx,dz),x=(a[0]+b[0])/2-dz/d*side,z=(a[1]+b[1])/2+dx/d*side;
@@ -476,7 +485,7 @@ function buildRails(){railL.children.forEach(o=>o.geometry.dispose());railL.clea
  const lay=pts=>{for(let k=1;k<pts.length;k++){const a=pts[k-1],b=pts[k],d=Math.hypot(b[0]-a[0],b[1]-a[1]);piece(.66,.03,a,b,0,.006,gravel);for(const s of[-.16,.16])piece(.035,.035,a,b,s,.055,iron);
    const n=Math.max(1,Math.round(d/.22));for(let j=0;j<n;j++){const u=(j+.5)/n,c=[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];piece(.56,.025,c,[c[0]+(b[0]-a[0])/d,c[1]+(b[1]-a[1])/d],0,.028,timber,.09)}}};
  const cells=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(hasRail(x,y))cells.push([x,y]);
- for(const t of new Set([...north,...tunnels,...Array.from({length:station.w},(_,k)=>K(station.x0+k,station.r))])){const c=t.split(',').map(Number);if(!inb(...c))cells.push(c)}
+ for(const t of new Set([...north,...tunnels,...stations.flatMap(st=>Array.from({length:st.w},(_,k)=>K(st.x0+k,st.r)))])){const c=t.split(',').map(Number);if(!inb(...c))cells.push(c)}
  const buffer=(x,z,dx,dz)=>{const q=new THREE.Group();q.position.set(x+dx*.42,0,z+dz*.42);q.rotation.y=Math.atan2(-dz,dx);g.add(q);
   block(q,.09,.11,.66,0,.19,0,red);for(const k of[-.16,.16]){block(q,.07,.2,.07,0,.1,k,dark);block(q,.02,.05,.08,-.05,.19,k,cream)}};
  for(const[x,y]of cells){const cx=x+.5,cy=y+.5;
@@ -489,42 +498,52 @@ function buildRails(){railL.children.forEach(o=>o.geometry.dispose());railL.clea
   else for(const[dx,dy]of c)lay([[cx,cy],[cx+dx*.5,cy+dy*.5]])}
  bake(g,railL)}
 
-// the line the train follows: straight on where it can, otherwise round the bend, until the rails stop
-function findLine(){
- const seen=new Set();for(let k=0;k<station.w;k++)seen.add(K(station.x0+k,station.r));
- const follow=(x,y,dx,dy)=>{const out=[];for(;;){if(tunnels.has(K(x,y)))break;const next=[[dx,dy],[dy,-dx],[-dy,dx]].find(([a,b])=>hasRail(x+a,y+b)&&!seen.has(K(x+a,y+b)));if(!next)break;[dx,dy]=next;x+=dx;y+=dy;seen.add(K(x,y));out.push([x+.5,y+.5])}
-  if(!tunnels.has(K(x,y)))out.push(out.length?[out[out.length-1][0]+dx*.5,out[out.length-1][1]+dy*.5]:[x+.5+dx*.5,y+.5+dy*.5]);return out};
- const west=follow(station.x0,station.r,-1,0).reverse(),east=follow(station.x0+station.w-1,station.r,1,0),mid=Array.from({length:station.w},(_,k)=>[station.x0+k+.5,station.r+.5]);
- const pts=[...west,...mid,...east];let stop=0;for(let k=1;k<=west.length;k++)stop+=Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]);
- const open=q=>!tunnels.has(K(Math.floor(q[0]),Math.floor(q[1])));
- return{pts,stop:stop+station.w/2+1.4,openStart:open(pts[0]),openEnd:open(pts[pts.length-1])}}
+// a line for each separate run of track with a station on it: straight on where it can, otherwise round the bend
+function findLines(){const covered=new Set(),lines=[];
+ stations.forEach((station,first)=>{if(covered.has(K(station.x0,station.r)))return;
+  const seen=new Set();for(let k=0;k<station.w;k++)seen.add(K(station.x0+k,station.r));
+  const follow=(x,y,dx,dy)=>{const out=[];for(;;){if(tunnels.has(K(x,y)))break;const next=[[dx,dy],[dy,-dx],[-dy,dx]].find(([a,b])=>hasRail(x+a,y+b)&&!seen.has(K(x+a,y+b)));if(!next)break;[dx,dy]=next;x+=dx;y+=dy;seen.add(K(x,y));out.push([x+.5,y+.5])}
+   if(!tunnels.has(K(x,y)))out.push(out.length?[out[out.length-1][0]+dx*.5,out[out.length-1][1]+dy*.5]:[x+.5+dx*.5,y+.5+dy*.5]);return out};
+  const west=follow(station.x0,station.r,-1,0).reverse(),east=follow(station.x0+station.w-1,station.r,1,0),mid=Array.from({length:station.w},(_,k)=>[station.x0+k+.5,station.r+.5]);
+  const pts=[...west,...mid,...east],at=[0];for(let k=1;k<pts.length;k++)at.push(at[k-1]+Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]));
+  for(const t of seen)covered.add(t);
+  const stops=[];stations.forEach((st,n)=>{const k=pts.findIndex(q=>Math.floor(q[1])===st.r&&q[0]%1===.5&&q[0]>st.x0&&q[0]<st.x0+st.w);if(k>=0)stops.push({s:at[k]+st.w/2+1.4,n})});
+  stops.sort((a,b)=>a.s-b.s);
+  const open=q=>!tunnels.has(K(Math.floor(q[0]),Math.floor(q[1])));
+  lines.push({pts,at,len:at[at.length-1],stops,openStart:open(pts[0]),openEnd:open(pts[pts.length-1])})});
+ return lines}
 
 // engine first, then three coaches; each is one shape that slides along the line
-const train=Array.from({length:4},(_,n)=>{const car=new THREE.Group(),engine=n===0,body=engine?red:n%2?blue:cream,part=(w,h,d,x,y,z,m)=>block(car,w,h,d,x,y,z,m);
+const coaches=Array.from({length:4},(_,n)=>{const car=new THREE.Group(),engine=n===0,body=engine?red:n%2?blue:cream,part=(w,h,d,x,y,z,m)=>block(car,w,h,d,x,y,z,m);
  part(1.2,.06,.34,0,.15,0,dark);for(const x of[-.42,-.24,.24,.42])for(const z of[-.16,.16]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.04,10).rotateX(Math.PI/2),dark);w.position.set(x,.13,z);car.add(w)}
  if(engine){part(.75,.26,.34,.22,.31,0,body);part(.42,.42,.38,-.37,.39,0,body);part(.48,.05,.42,-.37,.62,0,dark);part(.14,.18,.14,.42,.53,0,dark);part(.06,.09,.09,.62,.32,0,edge);
   for(const z of[-.195,.195])part(.26,.14,.01,-.37,.45,z,glass)}
  else{part(1.18,.34,.38,0,.35,0,body);part(1.1,.06,.34,0,.55,0,iron);for(const z of[-.195,.195])for(let x=-.42;x<=.43;x+=.21)part(.13,.13,.01,x,.39,z,glass)}
- const one=new THREE.Group();one.add(new THREE.Mesh(flatten(car),paintM));scene.add(one);return one});
-const ride={s:-.7,wait:2,called:false,clock:0};
-let track=null,trackKey='';
-function setLine(){const next=findLine(),key=JSON.stringify(next);
- stationG.position.set(station.x0+station.w/2,0,station.r+.5);buildEnds();
- if(key===trackKey)return;trackKey=key;track=next;track.len=0;track.at=[0];for(let k=1;k<track.pts.length;k++)track.at.push(track.len+=Math.hypot(track.pts[k][0]-track.pts[k-1][0],track.pts[k][1]-track.pts[k-1][1]));
- restart(2)}
+ const one=new THREE.Group();one.add(new THREE.Mesh(flatten(car),paintM));return one});
+const trains=[];let clock=0;
+function setLine(){while(units.length<stations.length)units.push(makeStation());
+ units.forEach((u,n)=>{const st=stations[n];u.g.visible=!!st;if(st){u.g.position.set(st.x0+st.w/2,0,st.r+.5);u.buildEnds(st.w)}});
+ const lines=findLines();
+ while(trains.length<lines.length){const set=coaches.map(c=>c.clone());set.forEach(c=>scene.add(c));trains.push({cars:set,key:''})}
+ trains.forEach((t,n)=>{const line=lines[n],key=line?JSON.stringify(line):'';if(key===t.key)return;t.key=key;t.line=line;t.cars.forEach(c=>c.visible=false);if(line)restart(t,2)})}
 // at an open end the whole train stands on the track; from a tunnel it drives out
-function restart(wait){Object.assign(ride,{s:track.openStart?train.length*1.27-.6:-.7,wait,called:false,done:false})}
-const onLine=s=>{const{pts,at}=track;let k=1;while(k<at.length-1&&at[k]<s)k++;const u=(s-at[k-1])/(at[k]-at[k-1]||1);return[pts[k-1][0]+(pts[k][0]-pts[k-1][0])*u,pts[k-1][1]+(pts[k][1]-pts[k-1][1])*u]};
-function runTrain(dt){const stop=track.stop;ride.clock+=dt;
- if(ride.wait>0)ride.wait-=dt;
- else if(ride.done)restart(3);
- // first the platform, then the buffer stop, or on into the tunnel
- else{const goal=!ride.called?stop:track.openEnd?track.len-.75:null,next=ride.s+Math.min(3.2,.25+Math.abs((goal??stop)-ride.s)*.7)*dt;
-  if(goal!==null&&next>=goal){ride.s=goal;if(ride.called){ride.wait=5;ride.done=true}else{ride.wait=7;ride.called=true}}
-  else{ride.s=next;if(!track.openEnd&&next>track.len+train.length*1.27){ride.wait=4;ride.done=true}}}
- train.forEach((c,n)=>{const s=ride.s-n*1.27,a=onLine(s-.4),b=onLine(s+.4);c.position.set((a[0]+b[0])/2,0,(a[1]+b[1])/2);c.rotation.y=Math.atan2(a[1]-b[1],b[0]-a[0]);c.visible=s>-.3&&s<track.len+.3});
- const stopped=ride.called&&ride.wait>0&&ride.s===stop;signalStop.visible=stopped;signalGo.visible=!stopped;walkRiders(dt,stopped)}
-function placeStation(st){station=st;claim();extras.station=st;keepExtras()}
+function restart(t,wait){t.ride={s:t.line.openStart?t.cars.length*1.27-.6:-.7,wait,next:0,at:-1,done:false}}
+// call at each platform in turn, then run to the buffer stop, or on into the tunnel
+function advance(t,dt){const{line,ride}=t;
+ if(ride.wait>0){ride.wait-=dt;return}
+ if(ride.done){restart(t,3);return}
+ ride.at=-1;const{stops}=line,call=stops[ride.next],goal=call?call.s:line.openEnd?line.len-.75:null,from=ride.next?stops[ride.next-1].s:-1e9;
+ const near=Math.min(goal===null?1e9:goal-ride.s,ride.next?ride.s-from:1e9),next=ride.s+Math.min(3.2,.25+Math.max(0,near)*.7)*dt;
+ if(goal!==null&&next>=goal){ride.s=goal;if(call){ride.wait=7;ride.at=call.n;ride.next++}else{ride.wait=5;ride.done=true}}
+ else{ride.s=next;if(!line.openEnd&&next>line.len+t.cars.length*1.27){ride.wait=4;ride.done=true}}}
+const onLine=({pts,at},s)=>{let k=1;while(k<at.length-1&&at[k]<s)k++;const u=(s-at[k-1])/(at[k]-at[k-1]||1);return[pts[k-1][0]+(pts[k][0]-pts[k-1][0])*u,pts[k-1][1]+(pts[k][1]-pts[k-1][1])*u]};
+function runTrain(dt){clock+=dt;const busy=new Set();
+ for(const t of trains){const{line}=t;if(!line)continue;advance(t,dt);const{ride}=t;
+  t.cars.forEach((c,n)=>{const s=ride.s-n*1.27,a=onLine(line,s-.4),b=onLine(line,s+.4);c.position.set((a[0]+b[0])/2,0,(a[1]+b[1])/2);c.rotation.y=Math.atan2(a[1]-b[1],b[0]-a[0]);c.visible=s>-.3&&s<line.len+.3});
+  if(ride.at>=0&&ride.wait>0)busy.add(ride.at)}
+ stations.forEach((_,n)=>{const on=busy.has(n);units[n].lamps(on);units[n].walkRiders(dt,on,clock)})}
+function setStations(list){stations=list;sel=Math.min(sel,stations.length-1);claim();extras.stations=stations;delete extras.station;keepExtras()}
+const placeStation=st=>setStations(stations.map((o,n)=>n===sel?st:o));
 buildRails();setLine();runTrain(0);
 const chapters=[...(c04+n04).matchAll(/id:'(c\d)'[^\n]*?name:'(\w+)'[^\n]*?col:'(#\w+)'[^\n]*?cx:([\d.]+),cy:([\d.]+)/g)];
 const spec={c1:'school',c2:'bank',c3:'tower'},labels=[];
@@ -687,7 +706,7 @@ const hit=(id,x,z,w,h)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,w));m.
 for(const[,id,name,col,cx,cy]of chapters){hit(id,+cx,+cy,2,3);const a=document.createElement('a');a.href=openUrl(id);a.textContent=name;a.style.background=col;nav.appendChild(a)}
 // jumps to the station wherever it has been moved to
 {const b=document.createElement('a');b.href='#station';b.textContent='STATION';b.style.background='#6e5396';nav.appendChild(b);
- b.onclick=e=>{e.preventDefault();const x=station.x0+station.w/2;ctl.target.set(x,0,station.r-.5);camera.position.set(x,4.6,station.r+7.5);ctl.update()}}
+ b.onclick=e=>{e.preventDefault();if(b.seen)sel=(sel+1)%stations.length;b.seen=true;const st=station(),x=st.x0+st.w/2;ctl.target.set(x,0,st.r-.5);camera.position.set(x,4.6,st.r+7.5);ctl.update()}}
 for(const sp of scene.children)if(sp.isSprite&&sp.userData.id)hits.push(sp);
 hit('s10',6,2.9,3.2,1.4);for(let i=0;i<6;i++)hit('s'+(i+4),21.5+(i%3)*4,i<3?18.5:22.5,1.8,1.2);
 const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),el=renderer.domElement;
@@ -717,7 +736,7 @@ let from=null,lastMove=null;
 function edit(e){const t=tileAt(e);if(!t)return;const a=from||t,n=Math.max(Math.abs(t[0]-a[0]),Math.abs(t[1]-a[1]),1);from=t;
  for(let k=1;k<=n;k++)editTile(Math.round(a[0]+(t[0]-a[0])*k/n),Math.round(a[1]+(t[1]-a[1])*k/n))}
 // rails north of the city and tunnels anywhere are kept outside the map, so they are edited here
-const underStation=(x,y)=>x>=station.x0&&x<station.x0+station.w&&y<=station.r&&y>station.r-4;
+const underStation=(x,y)=>stations.some(st=>inFootprint(st,x,y));
 const ownPiece=(x,y)=>tool==='tunnel'||(tool==='rail'||tool==='remove')&&y<0||tool==='remove'&&tunnels.has(K(x,y));
 function canPiece(x,y){const t=K(x,y);if(tool==='remove')return tunnels.has(t)||north.has(t)&&!underStation(x,y);
  if(tunnels.has(t)||underStation(x,y))return false;if(tool==='rail')return NZ(x,y)&&!north.has(t);
@@ -729,7 +748,7 @@ function editPiece(x,y){const t=K(x,y);if(t===last_||!canPiece(x,y))return;last_
 function editTile(x,y){if(ownPiece(x,y))return editPiece(x,y);const key=I(x,y);if(key===last_||!world.can(tool,x,y))return;last_=key;
  const before=world.save(),sea_=wet(),hill=nearHill(x,y);world.apply(tool,x,y);history.push(before);if(history.length>60)history.shift();
  if(wet()!==sea_)groundDirty=true;if(hill||nearHill(x,y))hillsDirty=true;store()}
-function undo(){const j=history.pop();if(!j)return;carried=null;if(j.station){placeStation(j.station);store();return}
+function undo(){const j=history.pop();if(!j)return;carried=null;if(j.stations){setStations(j.stations);store();return}
  if(j.track){north.clear();j.track.north.forEach(t=>north.add(t));tunnels.clear();j.track.tunnels.forEach(t=>tunnels.add(t));keepTrack();return}const sea_=wet();world.restore(j);if(wet()!==sea_)groundDirty=true;hillsDirty=true;store()}
 function rebuild(){dirty=false;paintGround();tex.needsUpdate=true;if(groundDirty)buildGround();if(hillsDirty)buildHills();groundDirty=hillsDirty=false;buildPlants();buildHouses();buildLights();buildBridges();buildRails();setLine();populate();populateCars();renderer.shadowMap.needsUpdate=true;if(lastMove)hover(lastMove)}
 const square=(x,y)=>[[x,y],[x+1,y],[x,y+1],[x+1,y+1]];
@@ -745,7 +764,7 @@ function peakMesh(peak,color){const src=hillL.children[0];if(!src)return null;co
 // Move: the picked thing is outlined blue; its see-through copy follows the mouse, green where it fits
 let carried=null;
 function preview(h,x,y){
- if(h.kind==='station'){const to=landing([x,y]);outline(footprint(station),0x2f9bff);outline(footprint(to),stationFits(to)?0x6eeb6e:0xf05046,true);return}
+ if(h.kind==='station'){const to=landing([x,y],station().w);outline(footprint(station()),0x2f9bff);outline(footprint(to),stationFits(to,sel)?0x6eeb6e:0xf05046,true);return}
  const ok=world.canMove(h,x,y),color=ok?0x6eeb6e:0xf05046,here=h.cells.map(c=>[c.i%N,c.i/N|0]),there=h.cells.map(c=>[x+c.dx,y+c.dy]);
  outline(here,0x2f9bff);outline(there,color,true);
  const see=matOf(color,.55,{depthTest:true});
@@ -755,19 +774,21 @@ function preview(h,x,y){
  else{const set=sets[h.b.t],spec=set[h.b.v%set.length];g=houses.get(spec).clone();const at={x:x+h.cells[0].dx,y:y+h.cells[0].dy};g.position.set(at.x+1,0,at.y+1);
   const l=ok&&linkFor(at);if(l){g.rotation.y=Math.atan2(l.dx,l.dy);outline(l.tiles.map(i=>[i%N,i/N|0]),0xffd24a,true)}}
  g.traverse(o=>{if(o.isMesh)o.material=see});marker.add(g)}
-const stationAt=e=>{aim(e);const t=ray.intersectObjects(stationG.children.filter(o=>!o.isSprite),true).length;if(t)return true;const p=ray.ray.intersectPlane(floor,spot);return!!p&&p.x>=station.x0&&p.x<station.x0+station.w&&p.z>=station.r-3&&p.z<station.r+1};
+// the number of the station under the pointer, or -1
+const stationAt=e=>{aim(e);const hit=stations.findIndex((_,n)=>ray.intersectObjects(units[n].g.children.filter(o=>!o.isSprite),true).length);if(hit>=0)return hit;const p=ray.ray.intersectPlane(floor,spot);return p?stations.findIndex(st=>inFootprint(st,Math.floor(p.x),Math.floor(p.z))):-1};
 // where the station would land if dropped on this square
-const landing=t=>{const w=station.w,x0=t[0]-w/2,r=t[1]+2;return{x0,r:Math.abs(r+4)<3&&north.has(K(t[0],-4))?-4:r,w}};
+const landing=(t,w)=>{const x0=t[0]-w/2,r=t[1]+2;return{x0,r:Math.abs(r+4)<3&&north.has(K(t[0],-4))?-4:r,w}};
 function drop(t){if(!carried||!t)return;
- if(carried.kind==='station'){const to=landing(t);if(to.x0===station.x0&&to.r===station.r){carried=null;return}if(!stationFits(to))return;history.push({station});if(history.length>60)history.shift();carried=null;for(const[x,y]of footprint(to))if(inb(x,y))trees.delete(I(x,y));placeStation(to);store();return}
+ if(carried.kind==='station'){const to=landing(t,station().w);if(to.x0===station().x0&&to.r===station().r){carried=null;return}if(!stationFits(to,sel))return;history.push({stations});if(history.length>60)history.shift();carried=null;for(const[x,y]of footprint(to))if(inb(x,y))trees.delete(I(x,y));placeStation(to);store();return}
  const before=world.save(),sea_=wet();if(!world.move(carried,t[0],t[1])){if(t[0]===carried.x&&t[1]===carried.y)carried=null;return}
  if(carried.kind==='hill')hillsDirty=true;else if(nearHill(t[0],t[1])||nearHill(carried.x,carried.y))hillsDirty=true;
  carried=null;history.push(before);if(history.length>60)history.shift();if(wet()!==sea_)groundDirty=true;store()}
 function hover(e){lastMove=e;if(tool==='look'){marker.visible=false;el.style.cursor=under(e)?'pointer':'grab';return}
- el.style.cursor='crosshair';const t=tileAt(e);marker.visible=!!t&&(inb(t[0],t[1])||tool==='move'||NZ(t[0],t[1]));if(!marker.visible)return;
+ el.style.cursor='crosshair';const t=tileAt(e);marker.visible=!!t&&(inb(t[0],t[1])||tool==='move'||tool==='station'||tool==='remove'||NZ(t[0],t[1]));if(!marker.visible)return;
  if(ownPiece(...t))return outline([t],canPiece(...t)?(tool==='remove'?0xff3b30:0x6eeb6e):0xffffff);
  if(tool!=='move'&&!inb(...t)){marker.visible=false;return}
- if(tool==='move'&&!carried&&stationAt(e))return outline(footprint(station),0x2f9bff);
+ {const n=tool==='remove'||tool==='move'&&!carried?stationAt(e):-1;if(n>=0)return outline(footprint(stations[n]),tool==='move'?0x2f9bff:stations.length>1?0xff3b30:0xffffff)}
+ if(tool==='station'){const to=landing(t,8);return outline(footprint(to),stations.length<MAXS&&stationFits(to,-1)?0x6eeb6e:0xf05046)}
  const[x,y]=t,i=I(x,y),ok=world.can(tool,x,y);
  if(tool==='move'){if(carried)return preview(carried,x,y);const h=world.lift(x,y);outline(h?h.cells.map(c=>[c.i%N,c.i/N|0]):[t],h?0x2f9bff:0xffffff);const m=h&&h.kind==='hill'&&peakMesh(h.cells.map(c=>c.i),0x2f9bff);if(m)marker.add(m);return}
  if(tool!=='remove')return outline(tool==='house'?square(x,y):[t],ok?0x6eeb6e:0xf05046);
@@ -777,16 +798,23 @@ function hover(e){lastMove=e;if(tool==='look'){marker.visible=false;el.style.cur
  outline(peak?peak.map(j=>[j%N,j/N|0]):b?square(b.x,b.y):[t],ok?0xff3b30:0xffffff);if(slopes)marker.add(slopes)}
 function pick(name){tool=name;carried=null;for(const b of document.querySelectorAll('#tools [data-t]'))b.setAttribute('aria-pressed',b.dataset.t===name);
  ctl.mouseButtons={LEFT:name==='look'?THREE.MOUSE.ROTATE:null,MIDDLE:THREE.MOUSE.ROTATE,RIGHT:THREE.MOUSE.PAN};ctl.touches={ONE:name==='look'?THREE.TOUCH.ROTATE:null,TWO:THREE.TOUCH.DOLLY_PAN};marker.visible=false}
+function addStation(t){if(!t)return;const to=landing(t,8);
+ if(stations.length>=MAXS){info.textContent='That is the most stations a city can have.';return}
+ if(!stationFits(to,-1))return;history.push({stations});if(history.length>60)history.shift();for(const[x,y]of footprint(to))if(inb(x,y))trees.delete(I(x,y));sel=stations.length;setStations([...stations,to]);store()}
+// the last station stays: the train needs somewhere to call
+function removeStation(n){if(n<0)return false;if(stations.length<2){info.textContent='The last station cannot be removed.';return true}
+ history.push({stations});if(history.length>60)history.shift();setStations(stations.filter((_,k)=>k!==n));store();return true}
 // one square longer, or shorter, at each end
 for(const[id,d]of[['longer',1],['shorter',-1]]){const b=document.getElementById(id);b.disabled=!world.readable;
- b.onclick=()=>{const w=station.w+2*d;if(w<8||w>16){info.textContent=d>0?'The station is already at its longest.':'The station is already at its shortest.';return}
-  const to={x0:station.x0-d,r:station.r,w};
-  if(!stationFits(to)){info.textContent='No room to lengthen it here: both ends need clear, flat land.';return}
-  history.push({station});if(history.length>60)history.shift();carried=null;for(const[x,y]of footprint(to))if(inb(x,y))trees.delete(I(x,y));placeStation(to);store()}}
+ b.onclick=()=>{const w=station().w+2*d;if(w<8||w>16){info.textContent=d>0?'The station is already at its longest.':'The station is already at its shortest.';return}
+  const to={x0:station().x0-d,r:station().r,w};
+  if(!stationFits(to,sel)){info.textContent='No room to lengthen it here: both ends need clear, flat land.';return}
+  history.push({stations});if(history.length>60)history.shift();carried=null;for(const[x,y]of footprint(to))if(inb(x,y))trees.delete(I(x,y));placeStation(to);store()}}
 for(const b of document.querySelectorAll('#tools [data-t]')){b.onclick=()=>pick(b.dataset.t);if(!world.readable&&b.dataset.t!=='look')b.disabled=true}
 undoBtn.onclick=undo;
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}else if(e.key==='Escape'){if(carried){carried=null;marker.visible=false}else pick('look')}});
-el.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(tool==='look'){down=[e.clientX,e.clientY];return}if(tool==='move'){if(carried){drop(tileAt(e));down=null}else{const t=tileAt(e);carried=stationAt(e)?{kind:'station'}:t&&world.lift(t[0],t[1]);down=carried?[e.clientX,e.clientY]:null}hover(e);return}painting=true;last_=-1;from=null;edit(e)});
+el.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(tool==='look'){down=[e.clientX,e.clientY];return}if(tool==='move'){if(carried){drop(tileAt(e));down=null}else{const t=tileAt(e);const n=stationAt(e);if(n>=0)sel=n;carried=n>=0?{kind:'station'}:t&&world.lift(t[0],t[1]);down=carried?[e.clientX,e.clientY]:null}hover(e);return}if(tool==='station'){addStation(tileAt(e));hover(e);return}
+ if(tool==='remove'&&removeStation(stationAt(e)))return;painting=true;last_=-1;from=null;edit(e)});
 addEventListener('pointerup',e=>{painting=false;if(tool==='move'){if(carried&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])>8){drop(tileAt(e));hover(e)}down=null;return}const id=tool==='look'&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5&&under(e);down=null;if(!id)return;if(/^c[123]$/.test(id))location.href=openUrl(id);else{soon.textContent='This chapter is coming soon.';setTimeout(()=>soon.textContent='',3000)}});
 el.addEventListener('pointerleave',()=>{marker.visible=false;lastMove=null});
 el.addEventListener('pointermove',e=>{if(painting&&tool!=='house'&&tool!=='tunnel')edit(e);hover(e)});
