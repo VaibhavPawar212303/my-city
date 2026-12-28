@@ -55,7 +55,7 @@ export async function connect(status) {
   }
   status.textContent = 'Saving to your account';
 
-  let sent = data.save ? JSON.stringify(data.save) : '', busy = false;
+  let sent = data.save ? JSON.stringify({ city: data.save.city, extras: data.save.extras }) : '', busy = false;
   const push = async () => {
     const now = read(localStorage), text = JSON.stringify(now), last = synced(localStorage);
     if (busy || text === sent || (!now.city && !now.extras) || last.user !== user) return;
@@ -75,4 +75,24 @@ export async function connect(status) {
   setInterval(push, EVERY);
   // the game writes its latest state every few seconds, so this is at most that far behind
   addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') push() });
+}
+
+export function leaderboard(button, panel) {
+  const line = (text, you) => { const d = document.createElement('div'); d.textContent = text; if (you) d.style.fontWeight = '700'; panel.append(d) };
+  button.onclick = async () => {
+    panel.hidden = !panel.hidden;
+    if (panel.hidden) return;
+    panel.textContent = 'Loading…';
+    try {
+      const r = await fetch('/api/play/leaderboard', { cache: 'no-store', signal: AbortSignal.timeout(WAIT) });
+      if (!r.ok) throw new Error('leaderboard ' + r.status);
+      const { rows } = await r.json();
+      panel.textContent = '';
+      line('Biggest cities by people', true);
+      if (!rows.length) line('No saved cities yet.');
+      for (const x of rows) line(`${x.rank}. ${x.name}${x.you ? ' (you)' : ''}: ${x.people} people`, x.you);
+    } catch (e) {
+      console.warn('[city leaderboard]', e); panel.textContent = 'Could not load the leaderboard.';
+    }
+  };
 }

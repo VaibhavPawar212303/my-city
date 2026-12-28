@@ -4,7 +4,7 @@
 #tools button{font:600 14px system-ui,sans-serif;padding:8px 14px;border:1px solid #b9b3a5;border-radius:7px;background:#fff;cursor:pointer}#tools button[aria-pressed=true]{background:#ffd966;border-color:#15161a}#tools button:disabled{opacity:.45;cursor:default}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head><body>
-<div id="info"><div id="stat">Loading the 3D city…</div><nav id="chapters" aria-label="Chapters"><a href="/play" style="background:#15161a">← Lessons</a></nav><div id="cloud" role="status"></div></div>
+<div id="info"><div id="stat">Loading the 3D city…</div><nav id="chapters" aria-label="Chapters"><a href="/play" style="background:#15161a">← Lessons</a></nav><div id="cloud" role="status"></div><button id="boardBtn" type="button">Leaderboard</button><div id="board" hidden style="max-height:50vh;overflow:auto;margin-top:6px"></div></div>
 <div id="tools" role="toolbar" aria-label="Building tools"><button data-t="look" aria-pressed="true">Look</button><button data-t="road">1-lane road</button><button data-t="road2">2-lane road</button><button data-t="rail">Rail</button><button data-t="tunnel">Tunnel</button><button data-t="land">Land</button><button data-t="water">Water</button><button data-t="station">New station</button><button id="longer">Station +</button><button id="shorter">Station −</button><button data-t="house">House</button><button data-t="tree">Tree</button><button data-t="wheat">Wheat</button><button data-t="rice">Rice</button><button data-t="maize">Maize</button><button data-t="move">Move</button><button data-t="remove">Remove</button><button id="undo" disabled>Undo</button></div>
 <script type="module">
 // The City of Code: the saved city (or the starting one) as a live 3D scene, built from the game's map and model code.
@@ -19,7 +19,9 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 const info=document.getElementById('stat'),nav=document.getElementById('chapters');
 try{
 // before anything reads the saved city
-await (await import('./cloud.js')).connect(document.getElementById('cloud'));
+const cloud=await import('./cloud.js');
+cloud.leaderboard(document.getElementById('boardBtn'),document.getElementById('board'));
+await cloud.connect(document.getElementById('cloud'));
 const text=async f=>{const r=await fetch('/play/'+f);if(!r.ok)throw new Error(f+' '+r.status);return r.text()};
 const [n01,n06,n08b,c04,n04,c07,...s]=await Promise.all(['n01c.txt','n06.txt','n08b.txt','c04.txt','n04.txt','c07.txt','s3a.txt','s3b.txt','s3d_bld.txt','s3d_lm.txt','s3d_site.txt','s3d_site2.txt','s3d_rail.txt'].map(text));
 
@@ -861,7 +863,7 @@ function editPiece(x,y){const t=K(x,y);if(t===last_||!canPiece(x,y))return;last_
 function editTile(x,y){if(ownPiece(x,y))return editPiece(x,y);if(editFarm(x,y))return;const key=I(x,y);if(key===last_||!world.can(tool,x,y))return;last_=key;
  // a house is built from the four grown trees nearest to it
  let timber=[];if(tool==='house'){const d=i=>(i%N+.5-x-1)**2+((i/N|0)+.5-y-1)**2;timber=[...trees.keys()].filter(i=>!(i in eco.young)).sort((a,b)=>d(a)-d(b)).slice(0,WOOD);
-  if(timber.length<WOOD){say('A house takes '+WOOD+' grown trees. Plant some and wait two minutes.');return}}
+  if(timber.length<WOOD){say((trees.size?'Not enough grown trees. ':'Plant trees first. ')+'A house takes '+WOOD+' grown trees (you have '+grownTrees()+'), and a new tree needs two minutes to grow.');return}}
  const before=world.save(),sea_=wet(),hill=nearHill(x,y);world.apply(tool,x,y);for(const i of timber)trees.delete(i);
  if(tool==='tree'){eco.young[key]=TREE_TIME;young.add(key);keepExtras()}history.push(before);if(history.length>60)history.shift();
  if(wet()!==sea_)groundDirty=true;if(hill||nearHill(x,y))hillsDirty=true;store()}
@@ -1036,10 +1038,11 @@ extras.eco=eco;
 for(const i in eco.farms)world.blocked.add(+i);
 for(const i in eco.young)young.add(+i);
 const hud=document.createElement('div');hud.setAttribute('role','status');document.getElementById('info').appendChild(hud);
-const say=text=>{soon.textContent=text;setTimeout(()=>{if(soon.textContent===text)soon.textContent=''},3500)};
+const alertBox=document.createElement('div');alertBox.setAttribute('role','alert');alertBox.style.cssText='position:fixed;left:50%;bottom:80px;transform:translateX(-50%);max-width:80vw;padding:12px 18px;border:2px solid #c2410c;border-radius:10px;background:#fff4e5;color:#7c2d12;font-weight:700;text-align:center';alertBox.hidden=true;document.body.append(alertBox);
+let alertEnd=0;const say=text=>{alertBox.textContent=text;alertBox.hidden=false;clearTimeout(alertEnd);alertEnd=setTimeout(()=>{alertBox.hidden=true},5000)};
 const grownTrees=()=>trees.size-Object.keys(eco.young).filter(i=>trees.has(+i)).length;
 function showTown(){const n=homes().length,left=n?eco.food/(n*EAT):0;
- hud.textContent=`People ${n*4} (${n*2} adults, ${n*2} children) · Food ${Math.floor(eco.food)}${n?' · lasts '+(left<1?Math.round(left*60)+'s':left.toFixed(1)+' min'):''} · Growing ${Object.values(eco.farms).filter(f=>!f.done).length} (need about ${Math.ceil(n*EAT/6)}) · To replant ${Object.values(eco.farms).filter(f=>f.done).length} · Grown trees ${grownTrees()} (a house takes ${WOOD})${n&&eco.food<=0?' · HUNGRY: houses fall in '+Math.max(1,Math.ceil(GRACE+FALL-eco.hungry))+'s':''}`;
+ hud.textContent=`People ${n*4} (${n*2} adults, ${n*2} children) · Food ${Math.floor(eco.food)}${n?' · lasts '+(left<1?Math.round(left*60)+'s':left.toFixed(1)+' min'):''} · Growing ${Object.values(eco.farms).filter(f=>!f.done).length} (need about ${Math.ceil(n*EAT/6)}) · To replant ${Object.values(eco.farms).filter(f=>f.done).length} · Grown trees ${grownTrees()} · Houses you can build ${Math.floor(grownTrees()/WOOD)}${grownTrees()<WOOD?' (plant trees first)':''}${n&&eco.food<=0?' · HUNGRY: houses fall in '+Math.max(1,Math.ceil(GRACE+FALL-eco.hungry))+'s':''}`;
  hud.style.color=n&&eco.food<=0?'#b3261e':''}
 // saplings swell into trees over two minutes
 let yardsReady=false;

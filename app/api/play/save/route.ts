@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+import { cityPeople } from "@/lib/city";
 import { prisma } from "@/lib/db";
 import { NO_TOOL } from "@/lib/tools";
 
@@ -59,7 +60,7 @@ export async function PUT(req: NextRequest) {
     select: { id: true },
   });
 
-  const signals = { city, extras };
+  const signals = { city, extras, people: cityPeople(city) };
   const now = new Date();
   if (rev === null) {
     const created = await prisma.assignmentEvent.create({ data: { assignmentId, name: NAME, signals, createdAt: now } }).catch(() => null);

@@ -15,6 +15,7 @@ const isPublicRoute = createRouteMatcher([
   '/dsa(.*)',
   '/play',
   '/api/play/save',
+  '/api/play/leaderboard',
   '/code-lab',
   '/api/assignments/event',
   '/api/assignments/framework-setup/login',

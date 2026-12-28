@@ -173,7 +173,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 // strict = true: rethrow on failure (so the caller does not cache a board built without names).
-async function resolveNames(userIds: string[], strict: boolean): Promise<Map<string, string>> {
+export async function resolveNames(userIds: string[], strict: boolean): Promise<Map<string, string>> {
   try {
     const names = await withTimeout(cachedNames([...userIds].sort()), 5000);
     for (const [id, name] of Object.entries(names)) lastGoodNames.set(id, name);
