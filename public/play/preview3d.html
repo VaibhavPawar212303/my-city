@@ -597,7 +597,7 @@ const spec={c1:'school',c2:'bank',c3:'tower'},labels=[];
 for(const[,id,name,col,cx,cy]of chapters){place(S3.LM_SPEC[spec[id]],+cx,+cy);labels.push([name,col,+cx,+cy,id])}
 const wood=S3.M(0xb58b52,.8),slab=S3.M(0xbfb8a6,.9);
 for(let i=0;i<6;i++){const x=21.5+(i%3)*4,z=i<3?18.5:22.5;for(const dx of[-.6,.6])for(const dz of[-.6,.6])town.add(S3.at(S3.rbox(.08,1.1,.08,.01,wood),x+dx,0,z+dz));for(const h of[.45,.95])town.add(S3.at(S3.rbox(1.3,.07,1.3,.01,slab),x,h,z))}
-const stadium=S3.buildStadium();stadium.scale.setScalar(.65);stadium.position.set(6,0,2.9);town.add(stadium);
+const stadium=S3.buildStadium();stadium.scale.setScalar(1.15);stadium.position.set(8.9,0,3.9);town.add(stadium);
 bake(town);
 for(const[name,col,x,z,id]of labels){const l=document.createElement('canvas');l.width=256;l.height=64;const g=l.getContext('2d');g.fillStyle=col;g.beginPath();g.roundRect(0,0,256,64,14);g.fill();g.fillStyle='#fff';g.font='800 34px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(name,128,34);
  const t=new THREE.CanvasTexture(l);t.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,sizeAttenuation:false}));sp.scale.set(.09,.0225,1);sp.position.set(x,3.6,z);sp.userData.id=id;scene.add(sp)}
@@ -755,7 +755,7 @@ for(const[,id,name,col,cx,cy]of chapters){hit(id,+cx,+cy,2,3);const a=document.c
 {const b=document.createElement('a');b.href='#station';b.textContent='STATION';b.style.background='#6e5396';nav.appendChild(b);
  b.onclick=e=>{e.preventDefault();if(b.seen)sel=(sel+1)%stations.length;b.seen=true;const st=station(),x=st.x0+st.w/2;ctl.target.set(x,0,st.r-.5);camera.position.set(x,4.6,st.r+7.5);ctl.update()}}
 for(const sp of scene.children)if(sp.isSprite&&sp.userData.id)hits.push(sp);
-hit('s10',6,2.9,3.2,1.4);for(let i=0;i<6;i++)hit('s'+(i+4),21.5+(i%3)*4,i<3?18.5:22.5,1.8,1.2);
+hit('s10',8.9,3.9,5.8,2.4);for(let i=0;i<6;i++)hit('s'+(i+4),21.5+(i%3)*4,i<3?18.5:22.5,1.8,1.2);
 const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),el=renderer.domElement;
 const aim=e=>{ptr.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(ptr,camera)};
 const under=e=>{aim(e);return ray.intersectObjects(hits,false)[0]?.object.userData.id};
