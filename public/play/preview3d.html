@@ -175,13 +175,32 @@ function paintPaths(){for(const[b,l]of links_){const W=.34,far=1+l.len,P='#cdbf9
   if(l.dy)box(b.x+l.at-W/2,l.dy>0?b.y+1:b.y+1-far,W,far,P);else box(l.dx>0?b.x+1:b.x+1-far,b.y+l.at-W/2,far,W,P)}}
 // a divider only on straight stretches, so cars can still turn at corners and junctions
 function divided(x,y){const w=roadAt(x-1,y)||I(x,y)===GATE,e=roadAt(x+1,y),n=roadAt(x,y-1),d=roadAt(x,y+1);return road[I(x,y)]===2&&(w&&e&&!n&&!d?'x':n&&d&&!w&&!e?'y':false)}
+// ---- zebra crossings with signals: beside each junction, and every few squares along a long road ----
+// square -> true if its road runs east-west
+const crossings=new Map();
+function findCrossings(){crossings.clear();
+ const sides=i=>{const x=i%N,y=i/N|0;return[roadAt(x-1,y)||i===GATE,roadAt(x+1,y),roadAt(x,y-1),roadAt(x,y+1)]};
+ const straight=i=>{if(!road[i]||terr[i]===1||i===GATE)return null;const[w,e,n,d]=sides(i);return w&&e&&!n&&!d?true:n&&d&&!w&&!e?false:null};
+ const add=i=>{const h=straight(i),x=i%N,y=i/N|0;if(h===null)return false;
+  if([...crossings.keys()].some(k=>Math.abs(k%N-x)+Math.abs((k/N|0)-y)<3))return false;crossings.set(i,h);return true};
+ road.forEach((r,i)=>{if(!r||sides(i).filter(Boolean).length<3)return;const x=i%N,y=i/N|0;
+  for(const[dx,dy]of[[-1,0],[1,0],[0,-1],[0,1]])if(inb(x+dx,y+dy)&&add(I(x+dx,y+dy)))break});
+ road.forEach((r,i)=>{const h=r?straight(i):null;if(h!==null&&(h?i%N:i/N|0)%6===3)add(i)})}
+// 22s: cars go for 10, amber 1.5, then red. People set off only after the road has had a second to clear,
+// and early enough to reach the far side before green. North-south roads run half a cycle apart
+let sigT=0;
+const phase=i=>(sigT+(crossings.get(i)?0:11))%22;
+const carGo=i=>phase(i)<10,amber=i=>phase(i)>=10&&phase(i)<11.5,walkGo=i=>phase(i)>=12.5&&phase(i)<17;
+function paintCrossings(){for(const[i,h]of crossings){const x=i%N,y=i/N|0,wide=road[i]===2,from=wide?.08:.23,to=wide?.9:.74;
+  for(let v=from;v<=to;v+=.115)h?box(x+.39,y+v,.22,.065,'#f4f2ea'):box(x+v,y+.39,.065,.22,'#f4f2ea')}}
+
 // painted last, so the ground of the next square does not cover the part that spills over
 function widePavements(){const P='#bdb8ab',K='#8f8a7e',OUT=.06,IN=.05,W=OUT+IN;
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(road[I(x,y)]!==2)continue;const open_=(dx,dy)=>!roadAt(x+dx,y+dy)&&!(I(x,y)===GATE&&dx<0);
   for(const[dx,dy]of[[0,-1],[0,1],[-1,0],[1,0]])if(open_(dx,dy)){const a=(dy?open_(-1,0):open_(0,-1))?OUT:0,z=(dy?open_(1,0):open_(0,1))?OUT:0;
    if(dy){box(x-a,y+(dy>0?1-IN:-OUT),1+a+z,W,P);box(x-a,y+(dy>0?1-IN:IN-.02),1+a+z,.02,K)}else{box(x+(dx>0?1-IN:-OUT),y-a,W,1+a+z,P);box(x+(dx>0?1-IN:IN-.02),y-a,.02,1+a+z,K)}}
   for(const sx of[-1,1])for(const sy of[-1,1])if(roadAt(x+sx,y)&&roadAt(x,y+sy)&&!roadAt(x+sx,y+sy))box(x+(sx>0?1-IN:0),y+(sy>0?1-IN:0),IN,IN,P)}}
-function paintGround(){connect();for(let y=0;y<N;y++)for(let x=0;x<N;x++){const t=ground_(x,y),r=road[I(x,y)];
+function paintGround(){connect();findCrossings();for(let y=0;y<N;y++)for(let x=0;x<N;x++){const t=ground_(x,y),r=road[I(x,y)];
   const grass=t===0&&!r;
  if(!grass)box(x,y,1,1,r?'#5d626b':t===1?'#2f8fd0':t===3?'#e3c68f':t===2?((x>=1&&x<=14&&y<=6)?'#bd9b68':'#cbc6ba'):'#cbc6ba');
  if(grass)for(let j=0;j<4;j++)for(let k=0;k<4;k++){const n=vnoise((x+k/4)*.45,(y+j/4)*.45);c.fillStyle=`rgb(${90+38*n|0},${148+36*n|0},${64+20*n|0})`;c.fillRect((x+k/4)*PX,(y+j/4)*PX,PX/4,PX/4)}
@@ -194,7 +213,7 @@ function paintGround(){connect();for(let y=0;y<N;y++)for(let x=0;x<N;x++){const 
   if(r===2&&divided(x,y)){}
   else if(h&&!v)box(x+.3,y+.47,.4,.06,'#efe6c8');else if(v&&!h)box(x+.47,y+.3,.06,.4,'#efe6c8')}
 }
- paintPaths();widePavements()}
+ paintPaths();widePavements();paintCrossings()}
 paintGround();
 const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
 const landM=proc(new THREE.MeshStandardMaterial({map:tex,roughness:.95}),'ground');
@@ -608,7 +627,13 @@ const spot4=n=>{const i=n>>2;const e=road[i]===2?.48:.4;return[i%N+.5+(n&1?e:-e)
 const links=n=>{const i=n>>2,x=i%N,y=i/N|0,sx=n&1?1:-1,sy=n&2?1:-1,node=(x,y,a,b)=>I(x,y)*4+(a>0?1:0)+(b>0?2:0),out=[];
  if(!roadAt(x,y+sy))out.push(node(x,y,-sx,sy));else if(!(roadAt(x+sx,y)&&roadAt(x+sx,y+sy)))out.push(node(x,y+sy,sx,-sy));
  if(!roadAt(x+sx,y)){if(!(i===GATE&&sx<0))out.push(node(x,y,sx,-sy))}else if(!(roadAt(x,y+sy)&&roadAt(x+sx,y+sy)))out.push(node(x+sx,y,-sx,sy));
+ if(crossings.has(i))out.push(crossings.get(i)?node(x,y,sx,-sy):node(x,y,-sx,sy));
  return out};
+// the way from one corner to the next; over a road it goes by the zebra in the middle of the square
+function way(from,to){const A=spot4(from),B=spot4(to),i=from>>2,h=crossings.get(i);
+ if(h===undefined||to>>2!==i||(from^to)!==(h?2:1))return{pts:[A,B],len:Math.hypot(B[0]-A[0],B[1]-A[1]),kerb:-1};
+ const mx=i%N+.5,mz=(i/N|0)+.5,pts=h?[A,[mx,A[1]],[mx,B[1]],B]:[A,[A[0],mz],[B[0],mz],B],leg=k=>Math.hypot(pts[k+1][0]-pts[k][0],pts[k+1][1]-pts[k][1]);
+ return{pts,len:leg(0)+leg(1)+leg(2),kerb:leg(0),sq:i}}
 const onward=(n,back)=>{const all=links(n),ahead=all.filter(j=>j!==back),list=ahead.length?ahead:all;return list.length?any(list):n};
 function dress(){people.forEach((p,k)=>{const set=(m,c)=>{for(let j=0;j<m.userData.per;j++)m.setColorAt(k*m.userData.per+j,tint.set(c))};
  set(legs,p.pants);set(torso,p.shirt);set(arms,p.shirt);set(hands,p.skin);set(head,p.skin);set(hair,p.hair);set(longHair,p.hair)});
@@ -622,19 +647,43 @@ function populate(){const roads=[];road.forEach((r,i)=>r&&roads.push(i));const w
   people.push({from,to,t:0,face:0,step:Math.random()*6,...looks()})}
  dress()}
 // everyone walks at the same pace and keeps left, so nobody walks through anybody
-function walk(dt){people.forEach((p,k)=>{let A=spot4(p.from),B=spot4(p.to),len=Math.hypot(B[0]-A[0],B[1]-A[1]);p.t+=dt*PACE/len;
- if(p.t>=1){const n=onward(p.to,p.from);p.from=p.to;p.to=n;A=B;B=spot4(n);const next=Math.hypot(B[0]-A[0],B[1]-A[1]);p.t=(p.t-1)*len/next;len=next}
- const dx=(B[0]-A[0])/len,dz=(B[1]-A[1])/len,ease=dt&&p.ox!==undefined?Math.min(1,dt*6):1;
+function walk(dt){people.forEach((p,k)=>{let w=way(p.from,p.to),d=p.t*w.len,nd=d+dt*PACE,stood=false;
+ // at the kerb until the green man shows
+ if(w.kerb>=0&&d<=w.kerb+1e-6&&nd>w.kerb&&!walkGo(w.sq)){nd=w.kerb;stood=true}
+ if(nd>=w.len){const n=onward(p.to,p.from);p.from=p.to;p.to=n;nd-=w.len;w=way(p.from,p.to);nd=Math.min(nd,w.len)}
+ p.t=nd/w.len;
+ let j=0,rest=nd,leg=0;for(;;){leg=Math.hypot(w.pts[j+1][0]-w.pts[j][0],w.pts[j+1][1]-w.pts[j][1]);if(rest<=leg||j===w.pts.length-2)break;rest-=leg;j++}
+ // waiting people face the way they are about to cross
+ if(stood&&j<w.pts.length-2){j++;rest=0;leg=Math.hypot(w.pts[j+1][0]-w.pts[j][0],w.pts[j+1][1]-w.pts[j][1])}
+ const A=w.pts[j],B=w.pts[j+1],u=leg?rest/leg:0;
+ const dx=leg?(B[0]-A[0])/leg:0,dz=leg?(B[1]-A[1])/leg:1,ease=dt&&p.ox!==undefined?Math.min(1,dt*6):1;
  p.ox=(p.ox||0)+(dz*.045-(p.ox||0))*ease;p.oz=(p.oz||0)+(-dx*.045-(p.oz||0))*ease;
  const turn=Math.atan2(dx,dz)-p.face;p.face+=Math.atan2(Math.sin(turn),Math.cos(turn))*(dt?Math.min(1,dt*10):1);p.step+=dt*PACE*22/p.size;
- const swing=Math.sin(p.step)*.55;
- body.position.set(A[0]+(B[0]-A[0])*p.t+p.ox,Math.abs(Math.cos(p.step))*.006,A[1]+(B[1]-A[1])*p.t+p.oz);body.rotation.y=p.face;body.scale.setScalar(p.size);body.updateMatrix();
+ const swing=stood?0:Math.sin(p.step)*.55;
+ body.position.set(A[0]+(B[0]-A[0])*u+p.ox,stood?0:Math.abs(Math.cos(p.step))*.006,A[1]+(B[1]-A[1])*u+p.oz);body.rotation.y=p.face;body.scale.setScalar(p.size);body.updateMatrix();
  for(const m of[torso,head,hair,shadow])m.setMatrixAt(k,body.matrix);
  longHair.setMatrixAt(k,p.long?body.matrix:mat.makeScale(0,0,0));
  for(const s of[0,1]){const d=s?1:-1,n=k*2+s,joint=(x,y,rx,rz)=>{limb.position.set(x,y,0);limb.rotation.set(rx,0,rz);limb.updateMatrix();return mat.multiplyMatrices(body.matrix,limb.matrix)};
   legs.setMatrixAt(n,joint(d*.017,.13,d*swing,0));joint(d*.044,.224,-d*swing*.8,d*.08);arms.setMatrixAt(n,mat);hands.setMatrixAt(n,mat)}});
  for(const m of parts)m.instanceMatrix.needsUpdate=true}
 populate();
+
+// ---- signal posts: one on each side of a crossing, with red, amber and green for drivers and a green man for people ----
+let posts=null,lamps=null,shown='';
+function buildSignals(){for(const m of[posts,lamps])if(m){scene.remove(m);m.dispose()}
+ const n=crossings.size*2;posts=new THREE.InstancedMesh(new THREE.BoxGeometry(.022,.46,.022).translate(0,.23,0),matFor('#3a3e47'),n);
+ lamps=new THREE.InstancedMesh(new THREE.SphereGeometry(.023,8,6),new THREE.MeshBasicMaterial(),n*4);
+ const m=new THREE.Matrix4();let k=0;
+ for(const[i,h]of crossings){const x=i%N+.5,z=(i/N|0)+.5,e=road[i]===2?.54:.45;
+  for(const side of[-1,1]){const px=h?x+side*.16:x+side*e,pz=h?z+side*e:z-side*.16;
+   posts.setMatrixAt(k,m.makeTranslation(px,0,pz));[.46,.415,.37,.25].forEach((y,j)=>lamps.setMatrixAt(k*4+j,m.makeTranslation(px,y,pz)));k++}}
+ posts.frustumCulled=lamps.frustumCulled=false;scene.add(posts,lamps);shown='';showSignals()}
+const LIT=[[3,.15,.1],[3,1.7,.1],[.2,2.6,.5],[.3,2.6,.7]],lampC=new THREE.Color();
+function showSignals(){if(!lamps)return;const state=[...crossings.keys()].map(i=>(carGo(i)?'g':amber(i)?'a':'r')+(walkGo(i)?'w':'')).join();if(state===shown)return;shown=state;
+ let k=0;for(const i of crossings.keys()){const on=[!carGo(i)&&!amber(i),amber(i),carGo(i),walkGo(i)];
+  for(let side=0;side<2;side++,k++)on.forEach((lit,j)=>lamps.setColorAt(k*4+j,j===3&&!lit?lampC.setRGB(.35,.05,.05):lampC.setRGB(...LIT[j]).multiplyScalar(lit?1:.06)))}
+ if(lamps.instanceColor)lamps.instanceColor.needsUpdate=true}
+buildSignals();
 
 // ---- cars: two lanes, keep left; a car only moves on when the next stretch of lane is free ----
 const DIRS=[[1,0],[0,1],[-1,0],[0,-1]],LANE=.15,MAXC=24;
@@ -689,12 +738,13 @@ function tunnel(c,dt){const o=c.out;
  if(west&&x<=PORT-.6){o.way='wait';o.t=1+Math.random()*6}
  else if(!west&&x>=0&&c.route.length){const r=c.route.shift();c.out=null;c.obj.visible=true;Object.assign(c,{i:r.i,d1:r.d1,d2:r.d2,key:r.key,s:x,wait:0});path(c);return}
  at_(c,o.x,west);if(o.way==='wait')c.obj.visible=false}
-function drive(dt){for(const c of cars){if(c.out){tunnel(c,dt);continue}
+function drive(dt){sigT+=dt;showSignals();for(const c of cars){if(c.out){tunnel(c,dt);continue}
   let s1=c.s+dt*c.speed;
   if(c.i===GATE&&c.d2===2){ // leaving: wait only if the last car out is still at the mouth of the city
    if(s1>.6&&cars.some(q=>q.out&&q.out.way==='out'&&q.out.x>-.8))s1=Math.max(c.s,.6);
    if(s1>=1){release(c);c.route=[];c.out={way:'out',x:1-s1};at_(c,c.out.x,true);continue}
    c.s=s1;path(c);continue}
+  if(crossings.has(c.i)&&c.d1===c.d2&&c.s<=.17&&!carGo(c.i))s1=Math.min(s1,.17);
   if(s1>=.6&&!c.route.length&&open(c.i,c.d2))reserve(c);
   if(!c.route.length&&s1>.6){s1=Math.max(c.s,.6);c.wait+=dt;if(c.wait>20){release(c);park(c);continue}}else c.wait=0;
   if(s1>=1&&c.route.length){const r=c.route.shift();if(c.key!==r.key&&!c.route.some(q=>q.key===c.key))held.delete(c.key);Object.assign(c,{i:r.i,d1:r.d1,d2:r.d2,key:r.key});s1-=1}
@@ -797,7 +847,7 @@ function editTile(x,y){if(ownPiece(x,y))return editPiece(x,y);const key=I(x,y);i
  if(wet()!==sea_)groundDirty=true;if(hill||nearHill(x,y))hillsDirty=true;store()}
 function undo(){const j=history.pop();if(!j)return;carried=null;if(j.stations){setStations(j.stations);store();return}
  if(j.track){north.clear();j.track.north.forEach(t=>north.add(t));tunnels.clear();j.track.tunnels.forEach(t=>tunnels.add(t));keepTrack();return}const sea_=wet();world.restore(j);if(wet()!==sea_)groundDirty=true;hillsDirty=true;store()}
-function rebuild(){dirty=false;paintGround();tex.needsUpdate=true;if(groundDirty)buildGround();if(hillsDirty)buildHills();groundDirty=hillsDirty=false;buildPlants();buildHouses();buildLights();buildBridges();buildRails();setLine();populate();populateCars();refreshFx();renderer.shadowMap.needsUpdate=true;if(lastMove)hover(lastMove)}
+function rebuild(){dirty=false;paintGround();tex.needsUpdate=true;if(groundDirty)buildGround();if(hillsDirty)buildHills();groundDirty=hillsDirty=false;buildPlants();buildHouses();buildLights();buildBridges();buildRails();setLine();buildSignals();populate();populateCars();refreshFx();renderer.shadowMap.needsUpdate=true;if(lastMove)hover(lastMove)}
 const square=(x,y)=>[[x,y],[x+1,y],[x,y+1],[x+1,y+1]];
 // the slopes that belong to this mountain, as a mesh: tints it where it is, or previews it somewhere else
 let peakGeo=null,peakKey='';
