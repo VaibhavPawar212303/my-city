@@ -539,7 +539,8 @@ function findLines(turn){const covered=new Set(),lines=[];
   const seen=new Set();for(let k=0;k<station.w;k++)seen.add(K(station.x0+k,station.r));
   // new track first; failing that, back onto the line in a direction not yet taken, but never into its own platform
   const platform=new Set(seen),went=new Set();
-  const follow=(x,y,dx,dy)=>{const out=[];for(;;){if(tunnels.has(K(x,y)))break;const ways=(turn?[[dy,-dx],[-dy,dx],[dx,dy]]:[[dx,dy],[dy,-dx],[-dy,dx]]).filter(([a,b])=>hasRail(x+a,y+b)&&!platform.has(K(x+a,y+b))),way=([a,b])=>K(x+a,y+b)+':'+a+b,next=ways.find(([a,b])=>!seen.has(K(x+a,y+b)))||ways.find(w=>!went.has(way(w)));if(!next)break;went.add(way(next));[dx,dy]=next;x+=dx;y+=dy;seen.add(K(x,y));out.push([x+.5,y+.5])}
+  const follow=(x,y,dx,dy)=>{const out=[],hx=dx,hy=dy;for(;;){if(tunnels.has(K(x,y)))break;// where it has to bend, the side that keeps it heading the way it set out comes first: that is how a loop rejoins the line going onward
+   const sides=[[dy,-dx],[-dy,dx]].sort((a,b)=>(b[0]*hx+b[1]*hy)-(a[0]*hx+a[1]*hy)),ways=(!hasRail(x+dx,y+dy)?[...sides,[dx,dy]]:turn?[...sides,[dx,dy]]:[[dx,dy],...sides]).filter(([a,b])=>hasRail(x+a,y+b)&&!platform.has(K(x+a,y+b))),way=([a,b])=>K(x+a,y+b)+':'+a+b,next=ways.find(([a,b])=>!seen.has(K(x+a,y+b)))||ways.find(w=>!went.has(way(w)));if(!next)break;went.add(way(next));[dx,dy]=next;x+=dx;y+=dy;seen.add(K(x,y));out.push([x+.5,y+.5])}
    if(!tunnels.has(K(x,y)))out.push(out.length?[out[out.length-1][0]+dx*.5,out[out.length-1][1]+dy*.5]:[x+.5+dx*.5,y+.5+dy*.5]);return out};
   const west=follow(station.x0,station.r,-1,0).reverse(),east=follow(station.x0+station.w-1,station.r,1,0),mid=Array.from({length:station.w},(_,k)=>[station.x0+k+.5,station.r+.5]);
   const pts=[...west,...mid,...east],at=[0];for(let k=1;k<pts.length;k++)at.push(at[k-1]+Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]));
