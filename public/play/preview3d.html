@@ -1020,29 +1020,35 @@ function refreshFx(){buildBushes();buildCones();lightUp()}
 refreshFx();applyLook();
 
 // ---- the town has to eat: trees grow into wood for houses, farms grow grain for the families in them ----
-const TREE_TIME=120,WOOD=4,GRACE=60,FALL=30,EAT=3,// meals a house a minute: 2 adults at 1, 2 children at a half
+const TREE_TIME=120,WOOD=4,GRACE=60,FALL=30,EAT=1,// food the whole city eats a minute, whatever its size
  GRAIN={wheat:{time:60,meals:6,h:.2,green:'#6fa23a',ripe:'#e6c04a'},rice:{time:70,meals:8,h:.14,green:'#4f9a46',ripe:'#e3dd93'},maize:{time:50,meals:5,h:.3,green:'#3f8030',ripe:'#c3c24a'}};
 // one step of the town's life. Says which saplings have grown up, and whether hunger has now cost a house
 function liveStep(e,dt,houses){const grown=[];let fall=false;
  for(const i in e.young){e.young[i]-=dt;if(e.young[i]<=0){delete e.young[i];grown.push(+i)}}
  for(const f of Object.values(e.farms)){if(f.done)continue;f.age+=dt;const g=GRAIN[f.g];if(f.age>=g.time){f.done=true;e.food+=g.meals}}
- e.food=Math.max(0,e.food-houses*EAT*dt/60);
+ e.food=Math.max(0,e.food-(houses?EAT*dt/60:0));
  // hunger builds while the store is empty and only slowly wears off, so one small farm cannot hold it back for ever
  if(houses&&e.food<=0){e.hungry+=dt;if(e.hungry>=GRACE+FALL){e.hungry-=FALL;fall=true}}else e.hungry=houses?Math.max(0,e.hungry-dt*.25):0;
  return{grown,fall}}
+// real time since the last tick, so a closed or hidden game still eats, grows and starves
+function catchUp(e,secs,houses){const grown=[];let falls=0;
+ while(secs>0){const dt=Math.min(10,secs),r=liveStep(e,dt,houses-falls);secs-=dt;grown.push(...r.grown);if(r.fall)falls++;
+  if(houses===falls&&!Object.keys(e.young).length&&Object.values(e.farms).every(f=>f.done))break}
+ return{grown,falls}}
 const homes=()=>blds.filter(b=>b.t==='house');
 const eco={food:null,hungry:0,farms:{},young:{},...extras.eco};
-// a town that has never farmed starts with five minutes of food
-if(eco.food===null)eco.food=homes().length*EAT*5;
+// a town that has never farmed starts with 15 food a house
+if(eco.food===null)eco.food=homes().length*15;
 extras.eco=eco;
 for(const i in eco.farms)world.blocked.add(+i);
 for(const i in eco.young)young.add(+i);
 const hud=document.createElement('div');hud.setAttribute('role','status');document.getElementById('info').appendChild(hud);
 const alertBox=document.createElement('div');alertBox.setAttribute('role','alert');alertBox.style.cssText='position:fixed;left:50%;bottom:80px;transform:translateX(-50%);max-width:80vw;padding:12px 18px;border:2px solid #c2410c;border-radius:10px;background:#fff4e5;color:#7c2d12;font-weight:700;text-align:center';alertBox.hidden=true;document.body.append(alertBox);
-let alertEnd=0;const say=text=>{alertBox.textContent=text;alertBox.hidden=false;clearTimeout(alertEnd);alertEnd=setTimeout(()=>{alertBox.hidden=true},5000)};
+let alertEnd=0;const say=(text,ms=5000)=>{alertBox.textContent=text;alertBox.hidden=false;clearTimeout(alertEnd);alertEnd=setTimeout(()=>{alertBox.hidden=true},ms)};
 const grownTrees=()=>trees.size-Object.keys(eco.young).filter(i=>trees.has(+i)).length;
-function showTown(){const n=homes().length,left=n?eco.food/(n*EAT):0;
- hud.textContent=`People ${n*4} (${n*2} adults, ${n*2} children) · Food ${Math.floor(eco.food)}${n?' · lasts '+(left<1?Math.round(left*60)+'s':left.toFixed(1)+' min'):''} · Growing ${Object.values(eco.farms).filter(f=>!f.done).length} (need about ${Math.ceil(n*EAT/6)}) · To replant ${Object.values(eco.farms).filter(f=>f.done).length} · Grown trees ${grownTrees()} · Houses you can build ${Math.floor(grownTrees()/WOOD)}${grownTrees()<WOOD?' (plant trees first)':''}${n&&eco.food<=0?' · HUNGRY: houses fall in '+Math.max(1,Math.ceil(GRACE+FALL-eco.hungry))+'s':''}`;
+const span=m=>m<60?m+' min':Math.floor(m/60)+'h '+m%60+'m';
+function showTown(){const n=homes().length,left=Math.ceil(eco.food/EAT);
+ hud.textContent=`People ${n*4} (${n*2} adults, ${n*2} children) · Food ${Math.floor(eco.food)}${n?' · lasts '+span(left):''} · Growing ${Object.values(eco.farms).filter(f=>!f.done).length} · To replant ${Object.values(eco.farms).filter(f=>f.done).length} · Grown trees ${grownTrees()} · Houses you can build ${Math.floor(grownTrees()/WOOD)}${grownTrees()<WOOD?' (plant trees first)':''}${n&&eco.food<=0?' · HUNGRY: houses fall in '+Math.max(1,Math.ceil(GRACE+FALL-eco.hungry))+'s':''}`;
  hud.style.color=n&&eco.food<=0?'#b3261e':''}
 // saplings swell into trees over two minutes
 let yardsReady=false;
@@ -1122,12 +1128,14 @@ function editFarm(x,y){if(!inb(x,y))return false;const i=I(x,y);
  if(tool==='remove'){if(!eco.farms[i])return false;const{[i]:gone,...rest}=eco.farms;history.push({farms:{...eco.farms}});setFarms(rest);store();return true}
  if(!GRAIN[tool])return false;
  if(eco.farms[i]?.done||canFarm(i)&&Object.keys(eco.farms).length<MAXF){history.push({farms:{...eco.farms}});if(history.length>60)history.shift();setFarms({...eco.farms,[i]:{g:tool,age:0}});store()}return true}
-let ecoAt=performance.now(),ecoSaved=0,ecoShown=0;
-function runEco(t){moveFarms(t);const dt=Math.min(1,(t-ecoAt)/1000);ecoAt=t;if(!world.readable||dt<=0)return;
- const{grown,fall}=liveStep(eco,dt,homes().length);
+let ecoSaved=0,ecoShown=0;
+function runEco(t){moveFarms(t);if(!world.readable)return;const now=Date.now(),secs=eco.at?Math.max(0,(now-eco.at)/1000):0;eco.at=now;
+ const{grown,falls}=catchUp(eco,secs,homes().length);let fell=0;
  for(const i of grown)young.delete(i);if(grown.length)dirty=true;
- if(fall){const b=any(homes());if(b){world.apply('remove',b.x,b.y);for(let k=0;k<30;k++)emit('smoke',b.x+Math.random()*2,.2,b.y+Math.random()*2);
-   history.length=0;say('A hungry family has left and their house has fallen. Plant more farms.');store()}}
+ for(;fell<falls;fell++){const b=any(homes());if(!b)break;world.apply('remove',b.x,b.y);for(let k=0;k<30;k++)emit('smoke',b.x+Math.random()*2,.2,b.y+Math.random()*2)}
+ if(fell){history.length=0;store()}
+ if(secs>60&&fell)say('While you were away the food ran out and '+fell+(fell>1?' houses fell.':' house fell.')+' Plant farms before you leave.',12000);
+ else if(fell)say('A hungry family has left and their house has fallen. Plant more farms.');
  if(t-ecoShown>500){ecoShown=t;growSaplings();showFarms();buildYards();showTown()}
  if(t-ecoSaved>3000){ecoSaved=t;keepExtras()}}
 addEventListener('pagehide',keepExtras);
