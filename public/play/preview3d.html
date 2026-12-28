@@ -1032,6 +1032,7 @@ function liveStep(e,dt,houses){const grown=[];let fall=false;
  return{grown,fall}}
 // real time since the last tick, so a closed or hidden game still eats, grows and starves
 function catchUp(e,secs,houses){const grown=[];let falls=0;
+ if(secs>5)secs/=2;// a gap this long is time away, which counts half
  while(secs>0){const dt=Math.min(10,secs),r=liveStep(e,dt,houses-falls);secs-=dt;grown.push(...r.grown);if(r.fall)falls++;
   if(houses===falls&&!Object.keys(e.young).length&&Object.values(e.farms).every(f=>f.done))break}
  return{grown,falls}}
