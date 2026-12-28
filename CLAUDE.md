@@ -12,6 +12,17 @@ Always add or update the design in Penpot before changing the UI code.
 
 Skip the Penpot step only if the user says so for that change.
 
+## Picking a skill
+
+Before starting a task, choose the skill in this order and stop at the first that fits:
+
+1. **This project's skills:** `thedappled-ui-design` for UI in `app/` or `components/`; `thedappled-marketing` for posts and promotion.
+2. **Skills already installed** (the list shown in the session): use the most specific one. Plain how-to questions and small fixes need none.
+3. **Nothing fits and the task will come up again:** use `find-skills` to search. Before suggesting one, read its `SKILL.md` and check the source and install count.
+4. **Still nothing:** do the task directly and say no skill was used.
+
+Never install a skill without a yes. Name the skill you used in the reply.
+
 ## Git identity and pushing
 
 Always commit and push as the GitHub profile **VaibhavPawar212303**, using the email set in this repo's local git config (`git config user.email`). Do not use the global identity (`vaibhav212303`) or any other GitHub account.
