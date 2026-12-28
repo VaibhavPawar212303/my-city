@@ -533,10 +533,13 @@ function buildRails(){railL.children.forEach(o=>o.geometry.dispose());railL.clea
  bake(g,railL)}
 
 // a line for each separate run of track with a station on it: straight on where it can, otherwise round the bend
-function findLines(){const covered=new Set(),lines=[];
+// with turn set, a junction is left by the branch instead of going straight on
+function findLines(turn){const covered=new Set(),lines=[];
  stations.forEach((station,first)=>{if(covered.has(K(station.x0,station.r)))return;
   const seen=new Set();for(let k=0;k<station.w;k++)seen.add(K(station.x0+k,station.r));
-  const follow=(x,y,dx,dy)=>{const out=[];for(;;){if(tunnels.has(K(x,y)))break;const next=[[dx,dy],[dy,-dx],[-dy,dx]].find(([a,b])=>hasRail(x+a,y+b)&&!seen.has(K(x+a,y+b)));if(!next)break;[dx,dy]=next;x+=dx;y+=dy;seen.add(K(x,y));out.push([x+.5,y+.5])}
+  // new track first; failing that, back onto the line in a direction not yet taken, but never into its own platform
+  const platform=new Set(seen),went=new Set();
+  const follow=(x,y,dx,dy)=>{const out=[];for(;;){if(tunnels.has(K(x,y)))break;const ways=(turn?[[dy,-dx],[-dy,dx],[dx,dy]]:[[dx,dy],[dy,-dx],[-dy,dx]]).filter(([a,b])=>hasRail(x+a,y+b)&&!platform.has(K(x+a,y+b))),way=([a,b])=>K(x+a,y+b)+':'+a+b,next=ways.find(([a,b])=>!seen.has(K(x+a,y+b)))||ways.find(w=>!went.has(way(w)));if(!next)break;went.add(way(next));[dx,dy]=next;x+=dx;y+=dy;seen.add(K(x,y));out.push([x+.5,y+.5])}
    if(!tunnels.has(K(x,y)))out.push(out.length?[out[out.length-1][0]+dx*.5,out[out.length-1][1]+dy*.5]:[x+.5+dx*.5,y+.5+dy*.5]);return out};
   const west=follow(station.x0,station.r,-1,0).reverse(),east=follow(station.x0+station.w-1,station.r,1,0),mid=Array.from({length:station.w},(_,k)=>[station.x0+k+.5,station.r+.5]);
   const pts=[...west,...mid,...east],at=[0];for(let k=1;k<pts.length;k++)at.push(at[k-1]+Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]));
@@ -544,7 +547,7 @@ function findLines(){const covered=new Set(),lines=[];
   const stops=[];stations.forEach((st,n)=>{const k=pts.findIndex(q=>Math.floor(q[1])===st.r&&q[0]%1===.5&&q[0]>st.x0&&q[0]<st.x0+st.w);if(k>=0)stops.push({s:at[k]+st.w/2+1.4,n})});
   stops.sort((a,b)=>a.s-b.s);
   const open=q=>!tunnels.has(K(Math.floor(q[0]),Math.floor(q[1])));
-  lines.push({pts,at,len:at[at.length-1],stops,openStart:open(pts[0]),openEnd:open(pts[pts.length-1])})});
+  lines.push({first,squares:new Set(pts.map(q=>K(Math.floor(q[0]),Math.floor(q[1])))),pts,at,len:at[at.length-1],stops,openStart:open(pts[0]),openEnd:open(pts[pts.length-1])})});
  return lines}
 
 // engine first, then three coaches; each is one shape that slides along the line
@@ -557,22 +560,31 @@ const coaches=Array.from({length:4},(_,n)=>{const car=new THREE.Group(),engine=n
 const trains=[];let clock=0;
 function setLine(){while(units.length<stations.length)units.push(makeStation());
  units.forEach((u,n)=>{const st=stations[n];u.g.visible=!!st;if(st){u.g.position.set(st.x0+st.w/2,0,st.r+.5);u.buildEnds(st.w)}});
- const lines=findLines();
+ const lines=findLines(),turned=findLines(true);
  while(trains.length<lines.length){const set=coaches.map(c=>c.clone());set.forEach(c=>scene.add(c));trains.push({cars:set,key:''})}
- trains.forEach((t,n)=>{const line=lines[n],key=line?JSON.stringify(line):'';if(key===t.key)return;t.key=key;t.line=line;t.cars.forEach(c=>c.visible=false);if(line)restart(t,2)})}
+ trains.forEach((t,n)=>{const line=lines[n],other=line&&turned.find(l=>l.first===line.first),key=line?JSON.stringify([line,other]):'';if(key===t.key)return;t.key=key;t.line=line;t.other=other;t.cars.forEach(c=>c.visible=false);if(line)restart(t,2)})}
 // at an open end the whole train stands on the track; from a tunnel it drives out
 function restart(t,wait){t.ride={s:t.line.openStart?t.cars.length*1.27-.6:-.7,wait,next:0,at:-1,done:false}}
 // call at each platform in turn, then run to the buffer stop, or on into the tunnel
-function advance(t,dt){const{line,ride}=t;
+function advance(t,dt,hold){const{line,ride}=t;
  if(ride.wait>0){ride.wait-=dt;return}
- if(ride.done){restart(t,3);return}
+ if(ride.done){const to=t.other||line;if(!hold?.(to.openStart?t.cars.length*1.27-.6:-.7,to)){if(t.other){t.other=line;t.line=to}restart(t,3)}return}
  ride.at=-1;const{stops}=line,call=stops[ride.next],goal=call?call.s:line.openEnd?line.len-.75:null,from=ride.next?stops[ride.next-1].s:-1e9;
  const near=Math.min(goal===null?1e9:goal-ride.s,ride.next?ride.s-from:1e9),next=ride.s+Math.min(3.2,.25+Math.max(0,near)*.7)*dt;
+ if(hold?.(next)&&(ride.held=(ride.held||0)+dt)<30)return;
+ // shortcut: after 30s it goes anyway, so two trains can never wait on each other for ever
+ ride.held=0;
  if(goal!==null&&next>=goal){ride.s=goal;if(call){ride.wait=7;ride.at=call.n;ride.next++}else{ride.wait=5;ride.done=true}}
  else{ride.s=next;if(!line.openEnd&&next>line.len+t.cars.length*1.27){ride.wait=4;ride.done=true}}}
 const onLine=({pts,at},s)=>{let k=1;while(k<at.length-1&&at[k]<s)k++;const u=(s-at[k-1])/(at[k]-at[k-1]||1);return[pts[k-1][0]+(pts[k][0]-pts[k-1][0])*u,pts[k-1][1]+(pts[k][1]-pts[k-1][1])*u]};
+const squareAt=(line,s)=>{const q=onLine(line,s);return K(Math.floor(q[0]),Math.floor(q[1]))};
+// is another train on the track that this one shares with it and is about to run onto (or appear on)
+function mustWait(t,next,appearing){const{ride}=t,line=appearing||t.line;
+ return trains.some(o=>{if(o===t||!o.line)return false;const shared=k=>line.squares.has(k)&&o.line.squares.has(k);
+  const enters=appearing?t.cars.some((_,n)=>shared(squareAt(line,Math.max(0,next-n*1.27)))):shared(squareAt(line,next+.7))&&!shared(squareAt(line,ride.s+.7));
+  return enters&&o.cars.some((c,n)=>{const s=o.ride.s-n*1.27;return c.visible&&[s-.55,s,s+.55].some(u=>shared(squareAt(o.line,u)))})})}
 function runTrain(dt){clock+=dt;const busy=new Set();
- for(const t of trains){const{line}=t;if(!line)continue;advance(t,dt);const{ride}=t;
+ for(const t of trains){const{line}=t;if(!line)continue;advance(t,dt,(next,appearing)=>mustWait(t,next,appearing));const{ride}=t;
   t.cars.forEach((c,n)=>{const s=ride.s-n*1.27,a=onLine(line,s-.4),b=onLine(line,s+.4);c.position.set((a[0]+b[0])/2,0,(a[1]+b[1])/2);c.rotation.y=Math.atan2(a[1]-b[1],b[0]-a[0]);c.visible=s>-.3&&s<line.len+.3});
   if(ride.at>=0&&ride.wait>0)busy.add(ride.at)}
  stations.forEach((_,n)=>{const on=busy.has(n);units[n].lamps(on);units[n].walkRiders(dt,on,clock)})}
