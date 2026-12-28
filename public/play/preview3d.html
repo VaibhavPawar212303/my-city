@@ -5,7 +5,7 @@
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head><body>
 <div id="info"><div id="stat">Loading the 3D city…</div><nav id="chapters" aria-label="Chapters"><a href="/play" style="background:#15161a">← Lessons</a></nav></div>
-<div id="tools" role="toolbar" aria-label="Building tools"><button data-t="look" aria-pressed="true">Look</button><button data-t="road">1-lane road</button><button data-t="road2">2-lane road</button><button data-t="rail">Rail</button><button data-t="tunnel">Tunnel</button><button data-t="land">Land</button><button data-t="station">New station</button><button id="longer">Station +</button><button id="shorter">Station −</button><button data-t="house">House</button><button data-t="tree">Tree</button><button data-t="move">Move</button><button data-t="remove">Remove</button><button id="undo" disabled>Undo</button></div>
+<div id="tools" role="toolbar" aria-label="Building tools"><button data-t="look" aria-pressed="true">Look</button><button data-t="road">1-lane road</button><button data-t="road2">2-lane road</button><button data-t="rail">Rail</button><button data-t="tunnel">Tunnel</button><button data-t="land">Land</button><button data-t="water">Water</button><button data-t="station">New station</button><button id="longer">Station +</button><button id="shorter">Station −</button><button data-t="house">House</button><button data-t="tree">Tree</button><button data-t="move">Move</button><button data-t="remove">Remove</button><button id="undo" disabled>Undo</button></div>
 <script type="module">
 // The City of Code: the saved city (or the starting one) as a live 3D scene, built from the game's map and model code.
 import * as THREE from 'three';
@@ -51,6 +51,8 @@ const blocked=new Set();
 const fits=(x,y)=>{for(let j=0;j<2;j++)for(let k=0;k<2;k++)if(!free(x+k,y+j)||fences.has(I(x+k,y+j))||blocked.has(I(x+k,y+j)))return false;return true};
 const can=(tool,x,y)=>{if(!inb(x,y)||blocked.has(I(x,y)))return false;const i=I(x,y);
  if(tool==='land')return terr[i]===1&&!road[i]&&!occ[i];
+ // open ground only: never under a road, building, rail or mountain, and never on a reserved lot
+ if(tool==='water')return(terr[i]===0||terr[i]===3)&&!road[i]&&!occ[i]&&!hills.has(i)&&!rail.has(i);
  if(tool==='rail')return terr[i]===0&&!road[i]&&!occ[i]&&!hills.has(i)&&!fences.has(i)&&!rail.has(i);
  if(tool==='road'||tool==='road2')return terr[i]!==2&&terr[i]!==1&&!occ[i]&&road[i]!==(tool==='road'?1:2)&&!hills.has(i)&&!rail.has(i);
  if(tool==='house')return fits(x,y);
@@ -63,6 +65,7 @@ const apply=(tool,x,y)=>{if(!can(tool,x,y))return false;const i=I(x,y);
  if(tool==='road'||tool==='road2'){road[i]=tool==='road'?1:2;trees.delete(i);fences.delete(i);boats.delete(i)}
  else if(tool==='house'){for(let j=0;j<2;j++)for(let k=0;k<2;k++)trees.delete(I(x+k,y+j));blds.push({t:'house',x,y,v:Math.floor(hash(x+3,y+5)*3)});rebuildOcc()}
  else if(tool==='land'){terr[i]=0;boats.delete(i)}
+ else if(tool==='water'){terr[i]=1;trees.delete(i);fences.delete(i)}
  else if(tool==='rail'){rail.add(i);trees.delete(i)}
  else if(tool==='tree')trees.set(i,['g','g','w','w','p','y','o'][(Math.random()*7)|0]);
  // one click takes the whole mountain
