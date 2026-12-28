@@ -11,6 +11,11 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {Reflector} from 'three/addons/objects/Reflector.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 const info=document.getElementById('stat'),nav=document.getElementById('chapters');
 try{
 const text=async f=>{const r=await fetch('/play/'+f);if(!r.ok)throw new Error(f+' '+r.status);return r.text()};
@@ -98,15 +103,37 @@ const S3=await (await import(url)).initS3D(THREE,1);
 // ---- scene ----
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
 document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();const paint=(w,h,draw)=>{const k=document.createElement('canvas');k.width=w;k.height=h;draw(k.getContext('2d'));const t=new THREE.CanvasTexture(k);t.colorSpace=THREE.SRGBColorSpace;return t};
 scene.background=paint(4,256,g=>{const q=g.createLinearGradient(0,0,0,256);q.addColorStop(0,'#7fc1ee');q.addColorStop(.6,'#cfeaf6');q.addColorStop(1,'#e9f4f3');g.fillStyle=q;g.fillRect(0,0,4,256)});
 scene.fog=new THREE.Fog(0xd3eaf3,85,260);
-scene.add(new THREE.HemisphereLight(0xeaf4ff,0x9aab7a,1.75));
+const hemi=new THREE.HemisphereLight(0xeaf4ff,0x9aab7a,1.75);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe9c4,1.7);sun.position.set(N/2-22,34,N/2+18);sun.target.position.set(N/2,0,N/2);sun.castShadow=true;
-sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:1,far:100});sun.shadow.normalBias=.03;
+sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=3.5;Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:1,far:100});sun.shadow.normalBias=.03;
 scene.add(sun,sun.target);
+
+const PATTERN={
+ ground:'c*=.9+.2*fbm(vW.xz*7.)*.6+.2*fbm(vW.xz*31.)*.4;',
+ rock:'float k=smoothstep(.8,2.,vW.y);c*=mix(1.,.72+.36*fbm(vW.xz*2.3+vW.y)+.18*fbm(vec2(vW.x+vW.z,vW.y*5.)),k);',
+ wall:'if(abs(vN.y)<.4){vec2 q=vec2((vW.x+vW.z)/.09,vW.y/.04);q.x+=.5*mod(floor(q.y),2.);vec2 f=fract(q),w=fwidth(q);float m=max(1.-step(.07,f.x),1.-step(.14,f.y));c*=1.-.22*m*(1.-smoothstep(.3,.8,max(w.x,w.y)));c*=.94+.12*hsh(floor(q));}else if(vN.y<.97){float q=vW.y/.035,w=fwidth(q);c*=1.-.25*step(.75,fract(q))*(1.-smoothstep(.3,.8,w));}',
+ stone:'vec2 q=vec2((vW.x+vW.z)/.3,vW.y/.16);q.x+=.5*mod(floor(q.y),2.);vec2 f=fract(q);c*=(.85+.3*hsh(floor(q)))*(1.-.3*max(1.-step(.05,f.x),1.-step(.09,f.y)))*(.9+.2*fbm(vW.xz*19.+vW.y*23.));'};
+function proc(m,kind,extra){m.customProgramCacheKey=()=>kind;m.onBeforeCompile=sh=>{
+ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW,vN;').replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;vN=normalize(mat3(modelMatrix)*objectNormal);');
+ sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW,vN;float hsh(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}float fbm(vec2 p){float v=0.,a=.57;for(int i=0;i<3;i++){vec2 g=floor(p),f=fract(p);f*=f*(3.-2.*f);v+=a*mix(mix(hsh(g),hsh(g+vec2(1,0)),f.x),mix(hsh(g+vec2(0,1)),hsh(g+1.),f.x),f.y);p*=2.1;a*=.5;}return v;}')
+  .replace('#include <color_fragment>','#include <color_fragment>\n{vec3 c=diffuseColor.rgb;'+PATTERN[kind]+'diffuseColor.rgb=c;}');
+ if(extra)extra(sh)};return m}
+// ---- displacement mapping: a height texture lifts the mountain rock and rolls the sea ----
+const swell=paint(128,128,g=>{const d=g.createImageData(128,128),a=Math.PI/64;for(let y=0;y<128;y++)for(let x=0;x<128;x++){const i=(y*128+x)*4,h=128+40*Math.sin(a*(2*x+3*y))+34*Math.sin(a*(5*x-2*y))+26*Math.sin(a*(-3*x+7*y))+18*Math.sin(a*(8*x+5*y));d.data[i]=d.data[i+1]=d.data[i+2]=h;d.data[i+3]=255}g.putImageData(d,0,0)});
+swell.colorSpace=THREE.NoColorSpace;swell.wrapS=swell.wrapT=THREE.RepeatWrapping;
+// cuts every face that reaches into the rock into four, so there is something to displace
+function refine(g){const p=g.attributes.position.array,c=g.attributes.color.array,pos=[],col=[],mid=(a,b)=>a.map((v,i)=>(v+b[i])/2);
+ for(let i=0;i<p.length;i+=9){const v=[0,3,6].map(k=>[p[i+k],p[i+k+1],p[i+k+2]]),tris=Math.max(v[0][1],v[1][1],v[2][1])<1.5?[v]:(()=>{const[a,b,d]=v,x=mid(a,b),y=mid(b,d),z=mid(d,a);return[[a,x,z],[x,b,y],[z,y,d],[x,y,z]]})();
+  for(const t of tris)for(const q of t){pos.push(...q);col.push(c[i],c[i+1],c[i+2])}}
+ const out=new THREE.BufferGeometry();out.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));out.setAttribute('color',new THREE.Float32BufferAttribute(col,3));out.computeVertexNormals();return out}
+// straight up and down and sampled by map position, so neighbouring faces never come apart
+const rockM=proc(new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.95,displacementMap:swell,displacementScale:.8}),'rock',sh=>{
+ sh.vertexShader=sh.vertexShader.replace('#include <displacementmap_vertex>','transformed.y+=(texture2D(displacementMap,position.xz*.23).x-.5)*displacementScale*smoothstep(1.5,3.5,position.y);')});
 
 // merge everything that never moves: one mesh per material keeps the draw calls low
 function bake(root,into=scene){root.updateMatrixWorld(true);const by=new Map();
@@ -170,13 +197,15 @@ function paintGround(){connect();for(let y=0;y<N;y++)for(let x=0;x<N;x++){const 
  paintPaths();widePavements()}
 paintGround();
 const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
-const landM=new THREE.MeshStandardMaterial({map:tex,roughness:.95});
+const landM=proc(new THREE.MeshStandardMaterial({map:tex,roughness:.95}),'ground');
 // ripples: a tileable normal map made from a few waves
 const ripple=paint(128,128,g=>{const d=g.createImageData(128,128),a=Math.PI/64;for(let y=0;y<128;y++)for(let x=0;x<128;x++){const i=(y*128+x)*4,
  dx=Math.cos(a*(3*x+2*y))+.6*Math.cos(a*(7*x-4*y)),dy=Math.cos(a*(2*x+5*y))+.6*Math.cos(a*(-3*x+8*y));d.data[i]=128+dx*34;d.data[i+1]=128+dy*34;d.data[i+2]=255;d.data[i+3]=255}g.putImageData(d,0,0)});
-ripple.colorSpace=THREE.NoColorSpace;ripple.wrapS=ripple.wrapT=THREE.RepeatWrapping;ripple.repeat.set(150,150);
-const sea=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.MeshStandardMaterial({color:0x2f8cc4,roughness:.22,metalness:.15,normalMap:ripple,normalScale:new THREE.Vector2(.35,.35)}));
+ripple.colorSpace=THREE.NoColorSpace;ripple.wrapS=ripple.wrapT=THREE.RepeatWrapping;ripple.repeat.set(50,50);
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(200,200,240,240),new THREE.MeshStandardMaterial({color:0x2f8cc4,roughness:.22,metalness:.15,normalMap:ripple,normalScale:new THREE.Vector2(.35,.35)}));
 sea.rotation.x=-Math.PI/2;sea.position.set(16,-.14,16);sea.receiveShadow=true;scene.add(sea);
+const horizon=new THREE.Mesh(new THREE.PlaneGeometry(600,600),sea.material.clone());horizon.rotation.x=-Math.PI/2;horizon.position.set(16,-.2,16);scene.add(horizon);
+swell.repeat.set(1,1);{const m=sea.material,t=swell.clone();t.repeat.set(16,16);t.needsUpdate=true;m.displacementMap=t;m.displacementScale=.07;m.displacementBias=-.035}
 const foamM=new THREE.MeshBasicMaterial({color:0xbfe8ee,transparent:true,opacity:.45,depthWrite:false});
 const bankM=S3.M(0x8a7350,1),mainland=(x,y)=>x<0||y<0;
 function buildGround(){empty(groundL);const ground=new THREE.Group();ground.userData.throwaway=true;
@@ -191,7 +220,7 @@ buildGround();
 
 // ---- mountains: the game's height field as a single mesh ----
 const pine=[],leaf=[];
-const hillM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide});
+const hillM=proc(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,side:THREE.DoubleSide}),'rock');
 function buildHills(){empty(hillL);pine.length=leaf.length=0;const S=.125,ok=(i,j)=>verge(i,j)||(inb(i,j)&&hills.has(I(i,j))),pos=[],col=[],idx=[],id=new Map(),color=new THREE.Color();
  const V=(gx,gy)=>{const k=gx+','+gy;let v=id.get(k);if(v)return v;
   const wx=gx*S+(hash(gx,gy+31)-.5)*.05,wy=gy*S+(hash(gy+17,gx)-.5)*.05,tx=Math.floor(gx*S),ty=Math.floor(gy*S),
@@ -266,16 +295,21 @@ function compound(into,b,l){const lo=.07,hi=1.93,gate=.22;
    const n=Math.max(1,Math.round((z-a)/.11));for(let k=1;k<n;k++)board(a+(z-a)*k/n,.035,.022,.15,0,railM)};
   const post=c=>board(c,.05,.05,.19,0,postM);
   if(open){piece(lo,mid-gate);piece(mid+gate,hi);post(mid-gate);post(mid+gate)}else piece(lo,hi);post(lo);post(hi)}}
+const bricked=new Map();
+// the same colours as before, with mortar lines on the walls and tile rows on the roofs
+function brickwork(m){if(!m.isMeshStandardMaterial||m.map||GLASSY(m))return m;if(!bricked.has(m))bricked.set(m,proc(m.clone(),'wall'));return bricked.get(m)}
+const GLASSY=m=>m.color.b>m.color.r*1.2;
 function buildHouses(){empty(houseL);const g=new THREE.Group();g.userData.throwaway=true;
  for(const b of blds){const set=sets[b.t];if(!set)continue;const spec=set[b.v%set.length];let p=houses.get(spec);
   if(!p){p=place(spec,0,0,new THREE.Group());houses.set(spec,p)}
   const q=p.clone();q.traverse(o=>{if(o.isMesh)o.geometry=o.geometry.clone()});q.position.set(b.x+1,0,b.y+1);const l=links_.get(b);if(l)q.rotation.y=Math.atan2(l.dx,l.dy);g.add(q);if(b.t==='house')compound(g,b,l)}
- bake(g,houseL)}
+ bake(g,houseL);for(const m of houseL.children)m.material=brickwork(m.material)}
 buildHouses();
 const lightL=layer(),armM=S3.M(0x4a4d55,.6),lampM=new THREE.MeshBasicMaterial({color:0xffe08a}),kerbM=S3.M(0xbdb8ab,.9);
-function buildLights(){lightL.children.forEach(o=>o.geometry.dispose());lightL.clear();const g=new THREE.Group();g.userData.throwaway=true;
+const lampSpots=[];
+function buildLights(){lampSpots.length=0;lightL.children.forEach(o=>o.geometry.dispose());lightL.clear();const g=new THREE.Group();g.userData.throwaway=true;
  const box=(w,h,d,x,y,z,m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.set(x,y,z);g.add(q)};
- const post=(x,z)=>box(.025,.62,.025,x,.31,z,armM),head=(x,z,dx,dz)=>{box(dx?.14:.018,.018,dz?.14:.018,x+dx*.07,.62,z+dz*.07,armM);box(.06,.025,.06,x+dx*.15,.605,z+dz*.15,lampM)};
+ const post=(x,z)=>box(.025,.62,.025,x,.31,z,armM),head=(x,z,dx,dz)=>{box(dx?.14:.018,.018,dz?.14:.018,x+dx*.07,.62,z+dz*.07,armM);box(.06,.025,.06,x+dx*.15,.605,z+dz*.15,lampM);lampSpots.push([x+dx*.15,z+dz*.15])};
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!roadAt(x,y))continue;const d=divided(x,y);
   if(d){const ax=d==='x';box(ax?1:.12,.035,ax?.12:1,x+.5,.02,y+.5,kerbM);if((ax?x:y)%2)continue;post(x+.5,y+.5);for(const k of[-1,1])head(x+.5,y+.5,ax?0:k,ax?k:0);continue}
   if(road[I(x,y)]!==1)continue;
@@ -288,7 +322,7 @@ function tag(text,color,x,h,z){const l=document.createElement('canvas');l.width=
 const extras=(()=>{try{return JSON.parse(localStorage.getItem('codelab-city-extras'))||{}}catch(e){return{}}})();
 const keepExtras=()=>{try{localStorage.setItem('codelab-city-extras',JSON.stringify(extras))}catch(e){}};
 // ---- hydro-electric plant: a dam on the stretch of open water nearest the city centre ----
-const turbines=[],spillway=new THREE.CanvasTexture((()=>{const l=document.createElement('canvas');l.width=l.height=64;const g=l.getContext('2d');g.fillStyle='#8fd0ee';g.fillRect(0,0,64,64);g.fillStyle='#fff';
+const sprayAt=[],turbines=[],spillway=new THREE.CanvasTexture((()=>{const l=document.createElement('canvas');l.width=l.height=64;const g=l.getContext('2d');g.fillStyle='#8fd0ee';g.fillRect(0,0,64,64);g.fillStyle='#fff';
  for(let k=0;k<60;k++)g.fillRect(hash(k,3)*62,hash(5,k)*54,2+hash(k,k)*3,6+hash(k+2,k)*10);return l})());
 spillway.colorSpace=THREE.SRGBColorSpace;spillway.wrapS=spillway.wrapT=THREE.RepeatWrapping;
 {const open_=(x,y)=>terr[I(x,y)]===1&&!road[I(x,y)]&&!occ[I(x,y)];let at=extras.plant||null;
@@ -299,7 +333,7 @@ spillway.colorSpace=THREE.SRGBColorSpace;spillway.wrapS=spillway.wrapT=THREE.Rep
  if(at){extras.plant=at;keepExtras();for(let j=0;j<at.d;j++)for(let k=0;k<at.w;k++)world.blocked.add(I(at.x+k,at.y+j));
   const still=new THREE.Group(),live=new THREE.Group(),size=Math.min(at.w/6,at.d/4);
   for(const g of[still,live]){g.position.set(at.x+at.w/2,0,at.y+at.d/2);g.scale.setScalar(size)}
-  const concrete=S3.M(0xc4c0b6,.85),dark=S3.M(0x6d7078,.7),brick=S3.M(0xd9c9a3,.8),roof=S3.M(0xa8483c,.7),glass=S3.M(0x6fb4d8,.3),steel=S3.M(0x4a4d55,.5),yellow=S3.M(0xe8b830,.6),white=S3.M(0xeceae4,.5),water=S3.M(0x2f9fd8,.2);
+  const concrete=proc(new THREE.MeshStandardMaterial({color:0xc4c0b6,roughness:.85}),'stone'),dark=S3.M(0x6d7078,.7),brick=S3.M(0xd9c9a3,.8),roof=S3.M(0xa8483c,.7),glass=S3.M(0x6fb4d8,.3),steel=S3.M(0x4a4d55,.5),yellow=S3.M(0xe8b830,.6),white=S3.M(0xeceae4,.5),water=S3.M(0x2f9fd8,.2);
   const box=(w,h,d,x,y,z,m,into=still)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.set(x,y,z);into.add(q);return q};
   // the reservoir, held higher than the water around it
   box(5.6,.56,.18,0,.08,-1.81,concrete);for(const x of[-2.8,2.8])box(.18,.56,1.9,x,.08,-.9,concrete);box(5.45,.36,1.7,0,.11,-.95,water);
@@ -316,7 +350,7 @@ spillway.colorSpace=THREE.SRGBColorSpace;spillway.wrapS=spillway.wrapT=THREE.Rep
    const wheel=new THREE.Group();wheel.position.set(x,.1,1.17);wheel.add(new THREE.Mesh(new THREE.TorusGeometry(.2,.028,6,18),steel));
    for(let k=0;k<4;k++)box(.42,.05,.08,0,0,0,yellow,wheel).rotation.z=k*Math.PI/4;
    live.add(wheel);turbines.push(wheel)}
-  bake(still);scene.add(live);
+  bake(still);scene.add(live);live.updateMatrixWorld(true);for(let k=0;k<4;k++)sprayAt.push(live.localToWorld(new THREE.Vector3(-2.2+k*.8,0,.95)));
   tag('\u26a1 POWER','#b77900',live.position.x,1.9,live.position.z)}}
 // ---- bridges: a deck on piers wherever a road crosses water, railings, and an arch over each straight span ----
 const bridgeL=layer(),pierM=S3.M(0xbdb8ab,.9),steelM=S3.M(0xc8553d,.6);
@@ -676,11 +710,11 @@ function landH(x,z){const west=smooth((-x-3)/16),north=smooth((-z-9)/16),east=z<
   const h=landH(x+.5,z+.5),clump=vnoise(x*.16+31,z*.16+5);
   if(h<3.5&&!(Math.abs(z+.5-RZ)<2.4&&x>WEST-3&&x<EAST+2)&&!(x>=-4&&x<39&&z>=-10&&z<0)&&!(TY>=0&&x>PORT-3&&Math.abs(z-TY)<3)&&x>-60&&x<70&&z>-60&&z<80&&hash(x+200,z+300)<(clump>.62?.5:.015))woods[hash(x,z+9)<.7?0:1].push({x:x+hash(x,z)*.8,y:landH(x+.4,z+.4)-.05,z:z+hash(z,x)*.8,s:1.5+hash(x+4,z+1)})}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
- const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.95}));m.receiveShadow=true;scene.add(m);
+ const m=new THREE.Mesh(refine(g),rockM);m.receiveShadow=true;scene.add(m);
  const still=new THREE.Group();scene.add(still);plant(S3.slopeTree(1),woods[0],.07,still);plant(S3.slopeTree(0),woods[1],.07,still)
  // the bank where the new north-eastern land meets the sea
  const shore=new THREE.Mesh(new THREE.BoxGeometry(XE-32,.3,.04),bankM);shore.position.set((32+XE)/2,-.17,0);scene.add(shore)}
-if(TY>=0){const Z=TY+.5,stone=S3.M(0xa39b8f,.95),block=(w,h,d,x,y,z,m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.set(x,y,z);q.castShadow=q.receiveShadow=true;scene.add(q)};
+if(TY>=0){const Z=TY+.5,stone=proc(new THREE.MeshStandardMaterial({color:0xa39b8f,roughness:.95}),'stone'),block=(w,h,d,x,y,z,m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.set(x,y,z);q.castShadow=q.receiveShadow=true;scene.add(q)};
  const strip=paint(64,64,g=>{g.fillStyle='#5d626b';g.fillRect(0,0,64,64);g.fillStyle='#bdb8ab';g.fillRect(0,0,64,13);g.fillRect(0,51,64,13);g.fillStyle='#efe6c8';g.fillRect(19,30,26,4)});
  strip.wrapS=THREE.RepeatWrapping;strip.repeat.set(-PORT,1);strip.anisotropy=8;
  const way=new THREE.Mesh(new THREE.PlaneGeometry(-PORT,1).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({map:strip,roughness:.95}));way.position.set(PORT/2,.008,Z);way.receiveShadow=true;scene.add(way);
@@ -750,7 +784,7 @@ function editTile(x,y){if(ownPiece(x,y))return editPiece(x,y);const key=I(x,y);i
  if(wet()!==sea_)groundDirty=true;if(hill||nearHill(x,y))hillsDirty=true;store()}
 function undo(){const j=history.pop();if(!j)return;carried=null;if(j.stations){setStations(j.stations);store();return}
  if(j.track){north.clear();j.track.north.forEach(t=>north.add(t));tunnels.clear();j.track.tunnels.forEach(t=>tunnels.add(t));keepTrack();return}const sea_=wet();world.restore(j);if(wet()!==sea_)groundDirty=true;hillsDirty=true;store()}
-function rebuild(){dirty=false;paintGround();tex.needsUpdate=true;if(groundDirty)buildGround();if(hillsDirty)buildHills();groundDirty=hillsDirty=false;buildPlants();buildHouses();buildLights();buildBridges();buildRails();setLine();populate();populateCars();renderer.shadowMap.needsUpdate=true;if(lastMove)hover(lastMove)}
+function rebuild(){dirty=false;paintGround();tex.needsUpdate=true;if(groundDirty)buildGround();if(hillsDirty)buildHills();groundDirty=hillsDirty=false;buildPlants();buildHouses();buildLights();buildBridges();buildRails();setLine();populate();populateCars();refreshFx();renderer.shadowMap.needsUpdate=true;if(lastMove)hover(lastMove)}
 const square=(x,y)=>[[x,y],[x+1,y],[x,y+1],[x+1,y+1]];
 // the slopes that belong to this mountain, as a mesh: tints it where it is, or previews it somewhere else
 let peakGeo=null,peakKey='';
@@ -819,10 +853,80 @@ addEventListener('pointerup',e=>{painting=false;if(tool==='move'){if(carried&&do
 el.addEventListener('pointerleave',()=>{marker.visible=false;lastMove=null});
 el.addEventListener('pointermove',e=>{if(painting&&tool!=='house'&&tool!=='tunnel')edit(e);hover(e)});
 
+// ---- alpha masking: bushes are two flat cards with the gaps between the leaves cut out ----
+const leafCard=paint(128,128,g=>{for(let k=0;k<260;k++){const a=hash(k,11)*6.283,r=Math.sqrt(hash(k,23))*54;g.fillStyle=['#3f7a32','#579a3d','#6fb04a','#2f6128'][k%4];g.beginPath();g.ellipse(64+Math.cos(a)*r,72+Math.sin(a)*r*.82,9,4.5,a*2.7,0,6.283);g.fill()}});
+const cardM=new THREE.MeshBasicMaterial({map:leafCard,alphaTest:.5,side:THREE.DoubleSide});
+const cardG=mergeGeometries([0,Math.PI/2].map(a=>new THREE.PlaneGeometry(.3,.26).translate(0,.11,0).rotateY(a)));
+let bushes=null;
+function buildBushes(){if(bushes){scene.remove(bushes);bushes.dispose()}
+ const at=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(verge(x,y)&&!trees.has(I(x,y))&&!paths.has(I(x,y))&&!rail.has(I(x,y))&&!world.blocked.has(I(x,y))&&hash(x+41,y+17)<.22)for(let k=0;k<3;k++)at.push([x+.15+hash(x+k,y+5)*.7,y+.15+hash(x+5,y+k)*.7,.6+hash(k,x+y)*.7]);
+ bushes=new THREE.InstancedMesh(cardG,cardM,at.length);const m=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
+ at.forEach(([x,z,k],i)=>bushes.setMatrixAt(i,m.compose(new THREE.Vector3(x,0,z),q.setFromAxisAngle(up,i),new THREE.Vector3(k,k,k))));bushes.castShadow=true;scene.add(bushes)}
+// ---- planar reflection: the scene mirrored in the water, broken up by the ripples ----
+const mirror=new Reflector(new THREE.PlaneGeometry(200,200),{textureWidth:innerWidth/3|0,textureHeight:innerHeight/3|0,clipBias:.003,shader:{name:'water',
+ uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null},uTime:{value:0}},
+ vertexShader:'uniform mat4 textureMatrix;varying vec4 vUv;varying vec3 vW;void main(){vUv=textureMatrix*vec4(position,1.);vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform sampler2D tDiffuse;uniform float uTime;varying vec4 vUv;varying vec3 vW;void main(){vec2 d=vec2(sin(vW.x*5.+uTime*1.7)+sin(vW.z*7.-uTime),cos(vW.z*6.+uTime*1.3)+sin((vW.x+vW.z)*4.+uTime));vec4 u=vUv;u.xy+=d*.004*u.w;vec3 r=texture2DProj(tDiffuse,u).rgb;float f=pow(1.-clamp(normalize(cameraPosition-vW).y,0.,1.),2.);gl_FragColor=vec4(r,.18+.55*f);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}});
+mirror.rotation.x=-Math.PI/2;mirror.position.set(16,-.095,16);mirror.material.transparent=true;mirror.material.depthWrite=false;scene.add(mirror);
+// small things are left out of the reflection: they cost a lot and hardly show in rippled water
+{const draw=mirror.onBeforeRender;mirror.onBeforeRender=(...a)=>{const hide=[...parts,bushes,cones,dust,...plantL.children.filter(m=>!m.userData.tree),...units.map(u=>u.g)].filter(o=>o&&o.visible);
+ for(const o of hide)o.visible=false;draw(...a);for(const o of hide)o.visible=true}}
+// ---- particles: chimney smoke, spray under the dam, steam from each engine ----
+const MAXD=600,drops=Array.from({length:MAXD},()=>({age:1,life:0,v:[0,0,0]})),dPos=new Float32Array(MAXD*3),dLook=new Float32Array(MAXD*2);
+const dG=new THREE.BufferGeometry();dG.setAttribute('position',new THREE.BufferAttribute(dPos,3));dG.setAttribute('look',new THREE.BufferAttribute(dLook,2));
+const dM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{map:{value:puff},scale:{value:1},tint:{value:new THREE.Color(1,1,1)}},
+ vertexShader:'attribute vec2 look;uniform float scale;varying float a;void main(){a=look.y;vec4 m=modelViewMatrix*vec4(position,1.);gl_PointSize=look.x*scale/-m.z;gl_Position=projectionMatrix*m;}',
+ fragmentShader:'uniform sampler2D map;uniform vec3 tint;varying float a;void main(){gl_FragColor=vec4(tint,texture2D(map,gl_PointCoord).a*a);\n#include <colorspace_fragment>\n}'});
+const dust=new THREE.Points(dG,dM);dust.frustumCulled=false;scene.add(dust);
+const KIND={smoke:{life:2.6,size:[.09,.4],alpha:.55,up:.3,side:.08,g:0},spray:{life:.7,size:[.08,.18],alpha:.9,up:.55,side:.35,g:-2},steam:{life:1.6,size:[.15,.7],alpha:.8,up:.55,side:.1,g:0}};
+let nextDrop=0,owed=0;
+function emit(k,x,y,z){const d=drops[nextDrop=(nextDrop+1)%MAXD],K_=KIND[k];d.kind=K_;d.age=0;d.life=K_.life*(.7+Math.random()*.6);d.p=[x,y,z];d.v=[(Math.random()-.5)*K_.side+(k==='smoke'?.1:0),K_.up*(.7+Math.random()*.6),(Math.random()-.5)*K_.side+(k==='spray'?.25:0)]}
+function stepDust(dt){owed+=dt;if(owed>.07){owed=0;
+  blds.forEach((b,i)=>{if(b.t==='house'&&i%2===0&&Math.random()<.35)emit('smoke',b.x+1.12,.62,b.y+.9)});
+  for(const q of sprayAt)for(let k=0;k<2;k++)emit('spray',q.x+(Math.random()-.5)*.35,.02,q.z);
+  for(const t of trains){const c=t.cars[0];if(c&&c.visible)emit('steam',c.position.x,.62,c.position.z)}}
+ drops.forEach((d,i)=>{d.age+=dt;const on=d.age<d.life,u=on?d.age/d.life:1;if(on){d.v[1]+=d.kind.g*dt;for(let j=0;j<3;j++)d.p[j]+=d.v[j]*dt;dPos.set(d.p,i*3)}
+  dLook[i*2]=on?d.kind.size[0]+(d.kind.size[1]-d.kind.size[0])*u:0;dLook[i*2+1]=on?d.kind.alpha*(1-u):0});
+ dG.attributes.position.needsUpdate=dG.attributes.look.needsUpdate=true}
+// ---- volumetric lighting: soft shafts of sun over the valleys, and a cone under every street lamp ----
+const beam=(color,strength)=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{tint:{value:new THREE.Color(color)},strength:{value:strength}},
+ vertexShader:'varying vec3 n,v;varying float h;void main(){h=uv.y;mat4 M=modelMatrix;\n#ifdef USE_INSTANCING\nM=modelMatrix*instanceMatrix;\n#endif\nvec4 m=viewMatrix*M*vec4(position,1.);n=normalize(mat3(viewMatrix*M)*normal);v=-m.xyz;gl_Position=projectionMatrix*m;}',
+ fragmentShader:'uniform vec3 tint;uniform float strength;varying vec3 n,v;varying float h;void main(){float e=pow(abs(dot(normalize(n),normalize(v))),2.5);gl_FragColor=vec4(tint,strength*e*smoothstep(0.,.35,h)*(1.-smoothstep(.75,1.,h)*.6));\n#include <colorspace_fragment>\n}'});
+const shaftM=beam(0xfff0c8,.09),coneM=beam(0xffd27a,.5);
+{const g=new THREE.CylinderGeometry(.7,2.6,30,20,1,true),dir=sun.position.clone().sub(sun.target.position).normalize(),up=new THREE.Vector3(0,1,0);
+ for(const[x,z]of[[-18,-14],[-9,-24],[5,-20],[19,-27],[31,-18],[-24,8],[-20,27]]){const m=new THREE.Mesh(g,shaftM);m.quaternion.setFromUnitVectors(up,dir);m.position.set(x,landH(x,z),z).addScaledVector(dir,14);scene.add(m)}}
+const coneG=new THREE.CylinderGeometry(.02,.3,.6,16,1,true).translate(0,.3,0);let cones=null;
+function buildCones(){if(cones){scene.remove(cones);cones.dispose()}cones=new THREE.InstancedMesh(coneG,coneM,lampSpots.length);const m=new THREE.Matrix4();lampSpots.forEach(([x,z],i)=>cones.setMatrixAt(i,m.makeTranslation(x,0,z)));cones.visible=night;scene.add(cones)}
+// ---- emissive + bloom: lamps, signals and windows give off light, and the brightest parts bleed ----
+const GLASS=[0x8fc3de,0x7cc0e6,0x8fd0ee,0x6fb4d8];
+let night=!!extras.night,fx=extras.fx!==false;
+const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:2}));
+composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.35,.4,1.2);
+composer.addPass(new RenderPass(scene,camera));composer.addPass(bloom);composer.addPass(new OutputPass());
+addEventListener('resize',()=>composer.setSize(innerWidth,innerHeight));
+renderer.info.autoReset=false;
+const daySky=scene.background,nightSky=paint(4,256,g=>{const q=g.createLinearGradient(0,0,0,256);q.addColorStop(0,'#050a1c');q.addColorStop(.6,'#14224a');q.addColorStop(1,'#283a68');g.fillStyle=q;g.fillRect(0,0,4,256)});
+function lightUp(){scene.traverse(o=>{const m=o.material;if(!m||!m.color)return;
+  if(m.emissive&&GLASS.includes(m.userData.hex??(m.userData.hex=m.color.getHex()))){m.emissive.setHex(0xffc466);m.emissiveIntensity=night?1.8:0}
+  if(o.isMesh&&o.geometry.type==='SphereGeometry'&&m.isMeshBasicMaterial&&!m.userData.lit){m.userData.lit=true;m.color.multiplyScalar(3)}})}
+function applyLook(){
+ scene.background=night?nightSky:daySky;scene.fog.color.setHex(night?0x16254a:0xd3eaf3);
+ hemi.intensity=night?.45:1.75;hemi.color.setHex(night?0x8fa6e0:0xeaf4ff);sun.intensity=night?.4:1.7;sun.color.setHex(night?0x9db4ff:0xffe9c4);
+ lampM.color.setHex(0xffe08a).multiplyScalar(night?4:1);
+ cardM.color.setScalar(night?.25:1);foamM.color.setHex(night?0x3a5570:0xbfe8ee);dM.uniforms.tint.value.setScalar(night?.3:1);
+ for(const g of clouds)for(const sp of g.children){sp.material.opacity=night?.1:.8;sp.material.color.setScalar(night?.12:1)}
+ shaftM.uniforms.strength.value=night?.015:.09;if(cones)cones.visible=night;
+ bloom.strength=night?.85:.3;bloom.threshold=night?1.05:1.25;mirror.visible=fx;lightUp()}
+for(const[label,flip,on]of[['NIGHT',()=>night=!night,()=>night],['EFFECTS',()=>fx=!fx,()=>fx]]){const b=document.createElement('a'),show=()=>{b.textContent=label+(on()?' \u2713':'')};b.href='#';b.style.background='#33415c';show();nav.appendChild(b);
+ b.onclick=e=>{e.preventDefault();flip();show();extras.night=night;extras.fx=fx;keepExtras();applyLook()}}
+function refreshFx(){buildBushes();buildCones();lightUp()}
+refreshFx();applyLook();
+
 let frames=0,last=performance.now(),prev=last;
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-renderer.setAnimationLoop(t=>{if(dirty)rebuild();if(!calm)wind.value=t/1000;{const dt=calm?0:Math.max(0,Math.min(.05,(t-prev)/1000));walk(dt);drive(dt);for(const w of turbines)w.rotation.z-=dt*2.5;spillway.offset.y+=dt*.9;runTrain(dt)}prev=t;ripple.offset.set(t*.000012,t*.000007);for(const g of clouds){g.position.x+=.004;if(g.position.x>100)g.position.x=-68}
- ctl.target.x=THREE.MathUtils.clamp(ctl.target.x,-45,60);ctl.target.z=THREE.MathUtils.clamp(ctl.target.z,-45,55);ctl.update();camera.position.y=Math.max(camera.position.y,landH(camera.position.x,camera.position.z)+3);camera.lookAt(ctl.target);renderer.render(scene,camera);frames++;
+renderer.setAnimationLoop(t=>{if(dirty)rebuild();if(!calm)wind.value=t/1000;{const dt=calm?0:Math.max(0,Math.min(.05,(t-prev)/1000));walk(dt);drive(dt);for(const w of turbines)w.rotation.z-=dt*2.5;spillway.offset.y+=dt*.9;runTrain(dt);if(fx)stepDust(dt)}prev=t;swell.offset.set(0,0);sea.material.displacementMap.offset.set(t*.000021,t*.000013);mirror.material.uniforms.uTime.value=calm?0:t/1000;dust.visible=fx;ripple.offset.set(t*.000012,t*.000007);for(const g of clouds){g.position.x+=.004;if(g.position.x>100)g.position.x=-68}
+ ctl.target.x=THREE.MathUtils.clamp(ctl.target.x,-45,60);ctl.target.z=THREE.MathUtils.clamp(ctl.target.z,-45,55);ctl.update();camera.position.y=Math.max(camera.position.y,landH(camera.position.x,camera.position.z)+3);camera.lookAt(ctl.target);dM.uniforms.scale.value=camera.projectionMatrix.elements[5]*renderer.domElement.height/2;renderer.info.reset();if(fx)composer.render();else renderer.render(scene,camera);frames++;
  if(t-last>1000){const r=renderer.info.render;info.textContent=`City of Code · ${tool==='move'?(carried?'click a green spot to put it down, Esc to cancel':'click a house, tree, mountain or the station to pick it up'):tool==='look'?'drag to turn, right-drag to move, wheel to zoom':'click or drag to build, middle-drag to turn, Esc to stop'}${world.readable?'':' · your saved city could not be read, so building is off'} · ${Math.round(frames*1000/(t-last))} fps · ${r.calls} draw calls · ${Math.round(r.triangles/1000)}k triangles`;frames=0;last=t}});
 }catch(e){info.textContent='The 3D preview failed to load: '+e.message;console.error(e)}
 </script></body></html>
