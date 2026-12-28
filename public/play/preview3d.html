@@ -4,7 +4,7 @@
 #tools button{font:600 14px system-ui,sans-serif;padding:8px 14px;border:1px solid #b9b3a5;border-radius:7px;background:#fff;cursor:pointer}#tools button[aria-pressed=true]{background:#ffd966;border-color:#15161a}#tools button:disabled{opacity:.45;cursor:default}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head><body>
-<div id="info"><div id="stat">Loading the 3D city…</div><nav id="chapters" aria-label="Chapters"><a href="/play" style="background:#15161a">← Lessons</a></nav></div>
+<div id="info"><div id="stat">Loading the 3D city…</div><nav id="chapters" aria-label="Chapters"><a href="/play" style="background:#15161a">← Lessons</a></nav><div id="cloud" role="status"></div></div>
 <div id="tools" role="toolbar" aria-label="Building tools"><button data-t="look" aria-pressed="true">Look</button><button data-t="road">1-lane road</button><button data-t="road2">2-lane road</button><button data-t="rail">Rail</button><button data-t="tunnel">Tunnel</button><button data-t="land">Land</button><button data-t="water">Water</button><button data-t="station">New station</button><button id="longer">Station +</button><button id="shorter">Station −</button><button data-t="house">House</button><button data-t="tree">Tree</button><button data-t="wheat">Wheat</button><button data-t="rice">Rice</button><button data-t="maize">Maize</button><button data-t="move">Move</button><button data-t="remove">Remove</button><button id="undo" disabled>Undo</button></div>
 <script type="module">
 // The City of Code: the saved city (or the starting one) as a live 3D scene, built from the game's map and model code.
@@ -18,6 +18,8 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 const info=document.getElementById('stat'),nav=document.getElementById('chapters');
 try{
+// before anything reads the saved city
+await (await import('./cloud.js')).connect(document.getElementById('cloud'));
 const text=async f=>{const r=await fetch('/play/'+f);if(!r.ok)throw new Error(f+' '+r.status);return r.text()};
 const [n01,n06,n08b,c04,n04,c07,...s]=await Promise.all(['n01c.txt','n06.txt','n08b.txt','c04.txt','n04.txt','c07.txt','s3a.txt','s3b.txt','s3d_bld.txt','s3d_lm.txt','s3d_site.txt','s3d_site2.txt','s3d_rail.txt'].map(text));
 
