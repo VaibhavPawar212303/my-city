@@ -344,6 +344,8 @@ const keepExtras=()=>{try{localStorage.setItem('codelab-city-extras',JSON.string
 const sprayAt=[],turbines=[],spillway=new THREE.CanvasTexture((()=>{const l=document.createElement('canvas');l.width=l.height=64;const g=l.getContext('2d');g.fillStyle='#8fd0ee';g.fillRect(0,0,64,64);g.fillStyle='#fff';
  for(let k=0;k<60;k++)g.fillRect(hash(k,3)*62,hash(5,k)*54,2+hash(k,k)*3,6+hash(k+2,k)*10);return l})());
 spillway.colorSpace=THREE.SRGBColorSpace;spillway.wrapS=spillway.wrapT=THREE.RepeatWrapping;
+let dam=null;
+const damCells=a=>Array.from({length:a.w*a.d},(_,k)=>[a.x+k%a.w,a.y+(k/a.w|0)]);
 {const open_=(x,y)=>terr[I(x,y)]===1&&!road[I(x,y)]&&!occ[I(x,y)];let at=extras.plant||null;
  if(!at)for(const[w,d]of[[6,4],[5,3],[4,3]]){let best=1e9;
   for(let y=0;y<=32-d;y++)for(let x=0;x<=32-w;x++){let ok=true;for(let j=0;j<d&&ok;j++)for(let k=0;k<w&&ok;k++)ok=open_(x+k,y+j);
@@ -369,8 +371,15 @@ spillway.colorSpace=THREE.SRGBColorSpace;spillway.wrapS=spillway.wrapT=THREE.Rep
    const wheel=new THREE.Group();wheel.position.set(x,.1,1.17);wheel.add(new THREE.Mesh(new THREE.TorusGeometry(.2,.028,6,18),steel));
    for(let k=0;k<4;k++)box(.42,.05,.08,0,0,0,yellow,wheel).rotation.z=k*Math.PI/4;
    live.add(wheel);turbines.push(wheel)}
-  bake(still);scene.add(live);live.updateMatrixWorld(true);for(let k=0;k<4;k++)sprayAt.push(live.localToWorld(new THREE.Vector3(-2.2+k*.8,0,.95)));
-  tag('\u26a1 POWER','#b77900',live.position.x,1.9,live.position.z)}}
+  const whole=new THREE.Group();bake(still,whole);whole.add(live);scene.add(whole);
+  const spray=()=>{whole.updateMatrixWorld(true);sprayAt.length=0;for(let k=0;k<4;k++)sprayAt.push(live.localToWorld(new THREE.Vector3(-2.2+k*.8,0,.95)))};spray();
+  tag('\u26a1 POWER','#b77900',live.position.x,1.9,live.position.z);whole.add(scene.children[scene.children.length-1]);
+  const home={x:at.x,y:at.y},own=a=>new Set(damCells(a).map(([x,y])=>I(x,y)));
+  dam={g:whole,at,
+   // open water all over, not counting the water it stands on now
+   fits(to){const mine=own(dam.at);return damCells(to).every(([x,y])=>inb(x,y)&&open_(x,y)&&(mine.has(I(x,y))||!world.blocked.has(I(x,y))))},
+   move(to){for(const i of own(dam.at))world.blocked.delete(i);for(const i of own(to))world.blocked.add(i);
+    dam.at=to;extras.plant=to;keepExtras();whole.position.set(to.x-home.x,0,to.y-home.y);spray()}}}}
 // ---- bridges: a deck on piers wherever a road crosses water, railings, and an arch over each straight span ----
 const bridgeL=layer(),pierM=S3.M(0xbdb8ab,.9),steelM=S3.M(0xc8553d,.6);
 const onWater=(x,y)=>roadAt(x,y)&&ground_(x,y)===1;
@@ -846,6 +855,7 @@ function editTile(x,y){if(ownPiece(x,y))return editPiece(x,y);const key=I(x,y);i
  const before=world.save(),sea_=wet(),hill=nearHill(x,y);world.apply(tool,x,y);history.push(before);if(history.length>60)history.shift();
  if(wet()!==sea_)groundDirty=true;if(hill||nearHill(x,y))hillsDirty=true;store()}
 function undo(){const j=history.pop();if(!j)return;carried=null;if(j.stations){setStations(j.stations);store();return}
+ if(j.plant){dam.move(j.plant);store();return}
  if(j.track){north.clear();j.track.north.forEach(t=>north.add(t));tunnels.clear();j.track.tunnels.forEach(t=>tunnels.add(t));keepTrack();return}const sea_=wet();world.restore(j);if(wet()!==sea_)groundDirty=true;hillsDirty=true;store()}
 function rebuild(){dirty=false;paintGround();tex.needsUpdate=true;if(groundDirty)buildGround();if(hillsDirty)buildHills();groundDirty=hillsDirty=false;buildPlants();buildHouses();buildLights();buildBridges();buildRails();setLine();buildSignals();populate();populateCars();refreshFx();renderer.shadowMap.needsUpdate=true;if(lastMove)hover(lastMove)}
 const square=(x,y)=>[[x,y],[x+1,y],[x,y+1],[x+1,y+1]];
@@ -861,6 +871,7 @@ function peakMesh(peak,color){const src=hillL.children[0];if(!src)return null;co
 // Move: the picked thing is outlined blue; its see-through copy follows the mouse, green where it fits
 let carried=null;
 function preview(h,x,y){
+ if(h.kind==='plant'){const to=damLanding([x,y]);outline(damCells(dam.at),0x2f9bff);outline(damCells(to),dam.fits(to)?0x6eeb6e:0xf05046,true);return}
  if(h.kind==='station'){const to=landing([x,y],station().w);outline(footprint(station()),0x2f9bff);outline(footprint(to),stationFits(to,sel)?0x6eeb6e:0xf05046,true);return}
  const ok=world.canMove(h,x,y),color=ok?0x6eeb6e:0xf05046,here=h.cells.map(c=>[c.i%N,c.i/N|0]),there=h.cells.map(c=>[x+c.dx,y+c.dy]);
  outline(here,0x2f9bff);outline(there,color,true);
@@ -873,9 +884,13 @@ function preview(h,x,y){
  g.traverse(o=>{if(o.isMesh)o.material=see});marker.add(g)}
 // the number of the station under the pointer, or -1
 const stationAt=e=>{aim(e);const hit=stations.findIndex((_,n)=>ray.intersectObjects(units[n].g.children.filter(o=>!o.isSprite),true).length);if(hit>=0)return hit;const p=ray.ray.intersectPlane(floor,spot);return p?stations.findIndex(st=>inFootprint(st,Math.floor(p.x),Math.floor(p.z))):-1};
+const damAt=e=>{if(!dam)return false;aim(e);if(ray.intersectObjects(dam.g.children.filter(o=>!o.isSprite),true).length)return true;
+ const p=ray.ray.intersectPlane(floor,spot);return!!p&&damCells(dam.at).some(([x,y])=>x===Math.floor(p.x)&&y===Math.floor(p.z))};
+const damLanding=t=>({x:t[0]-(dam.at.w>>1),y:t[1]-(dam.at.d>>1),w:dam.at.w,d:dam.at.d});
 // where the station would land if dropped on this square
 const landing=(t,w)=>{const x0=t[0]-w/2,r=t[1]+2;return{x0,r:Math.abs(r+4)<3&&north.has(K(t[0],-4))?-4:r,w}};
 function drop(t){if(!carried||!t)return;
+ if(carried.kind==='plant'){const to=damLanding(t);if(to.x===dam.at.x&&to.y===dam.at.y){carried=null;return}if(!dam.fits(to))return;history.push({plant:dam.at});if(history.length>60)history.shift();carried=null;dam.move(to);store();return}
  if(carried.kind==='station'){const to=landing(t,station().w);if(to.x0===station().x0&&to.r===station().r){carried=null;return}if(!stationFits(to,sel))return;history.push({stations});if(history.length>60)history.shift();carried=null;for(const[x,y]of footprint(to))if(inb(x,y))trees.delete(I(x,y));placeStation(to);store();return}
  const before=world.save(),sea_=wet();if(!world.move(carried,t[0],t[1])){if(t[0]===carried.x&&t[1]===carried.y)carried=null;return}
  if(carried.kind==='hill')hillsDirty=true;else if(nearHill(t[0],t[1])||nearHill(carried.x,carried.y))hillsDirty=true;
@@ -885,6 +900,7 @@ function hover(e){lastMove=e;if(tool==='look'){marker.visible=false;el.style.cur
  if(ownPiece(...t))return outline([t],canPiece(...t)?(tool==='remove'?0xff3b30:0x6eeb6e):0xffffff);
  if(tool!=='move'&&!inb(...t)){marker.visible=false;return}
  {const n=tool==='remove'||tool==='move'&&!carried?stationAt(e):-1;if(n>=0)return outline(footprint(stations[n]),tool==='move'?0x2f9bff:stations.length>1?0xff3b30:0xffffff)}
+ if(tool==='move'&&!carried&&damAt(e))return outline(damCells(dam.at),0x2f9bff);
  if(tool==='station'){const to=landing(t,8);return outline(footprint(to),stations.length<MAXS&&stationFits(to,-1)?0x6eeb6e:0xf05046)}
  const[x,y]=t,i=I(x,y),ok=world.can(tool,x,y);
  if(tool==='move'){if(carried)return preview(carried,x,y);const h=world.lift(x,y);outline(h?h.cells.map(c=>[c.i%N,c.i/N|0]):[t],h?0x2f9bff:0xffffff);const m=h&&h.kind==='hill'&&peakMesh(h.cells.map(c=>c.i),0x2f9bff);if(m)marker.add(m);return}
@@ -910,7 +926,7 @@ for(const[id,d]of[['longer',1],['shorter',-1]]){const b=document.getElementById(
 for(const b of document.querySelectorAll('#tools [data-t]')){b.onclick=()=>pick(b.dataset.t);if(!world.readable&&b.dataset.t!=='look')b.disabled=true}
 undoBtn.onclick=undo;
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}else if(e.key==='Escape'){if(carried){carried=null;marker.visible=false}else pick('look')}});
-el.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(tool==='look'){down=[e.clientX,e.clientY];return}if(tool==='move'){if(carried){drop(tileAt(e));down=null}else{const t=tileAt(e);const n=stationAt(e);if(n>=0)sel=n;carried=n>=0?{kind:'station'}:t&&world.lift(t[0],t[1]);down=carried?[e.clientX,e.clientY]:null}hover(e);return}if(tool==='station'){addStation(tileAt(e));hover(e);return}
+el.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(tool==='look'){down=[e.clientX,e.clientY];return}if(tool==='move'){if(carried){drop(tileAt(e));down=null}else{const t=tileAt(e);const n=stationAt(e);if(n>=0)sel=n;carried=n>=0?{kind:'station'}:damAt(e)?{kind:'plant'}:t&&world.lift(t[0],t[1]);down=carried?[e.clientX,e.clientY]:null}hover(e);return}if(tool==='station'){addStation(tileAt(e));hover(e);return}
  if(tool==='remove'&&removeStation(stationAt(e)))return;painting=true;last_=-1;from=null;edit(e)});
 addEventListener('pointerup',e=>{painting=false;if(tool==='move'){if(carried&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])>8){drop(tileAt(e));hover(e)}down=null;return}const id=tool==='look'&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5&&under(e);down=null;if(!id)return;if(/^c[123]$/.test(id))location.href=openUrl(id);else{soon.textContent='This chapter is coming soon.';setTimeout(()=>soon.textContent='',3000)}});
 el.addEventListener('pointerleave',()=>{marker.visible=false;lastMove=null});
@@ -990,6 +1006,6 @@ let frames=0,last=performance.now(),prev=last;
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 renderer.setAnimationLoop(t=>{if(dirty)rebuild();if(!calm)wind.value=t/1000;{const dt=calm?0:Math.max(0,Math.min(.05,(t-prev)/1000));walk(dt);drive(dt);for(const w of turbines)w.rotation.z-=dt*2.5;spillway.offset.y+=dt*.9;runTrain(dt);if(fx)stepDust(dt)}prev=t;swell.offset.set(0,0);sea.material.displacementMap.offset.set(t*.000021,t*.000013);mirror.material.uniforms.uTime.value=calm?0:t/1000;dust.visible=fx;ripple.offset.set(t*.000012,t*.000007);for(const g of clouds){g.position.x+=.004;if(g.position.x>100)g.position.x=-68}
  ctl.target.x=THREE.MathUtils.clamp(ctl.target.x,-45,60);ctl.target.z=THREE.MathUtils.clamp(ctl.target.z,-45,55);ctl.update();camera.position.y=Math.max(camera.position.y,landH(camera.position.x,camera.position.z)+3);camera.lookAt(ctl.target);dM.uniforms.scale.value=camera.projectionMatrix.elements[5]*renderer.domElement.height/2;renderer.info.reset();if(fx)composer.render();else renderer.render(scene,camera);frames++;
- if(t-last>1000){const r=renderer.info.render;info.textContent=`City of Code · ${tool==='move'?(carried?'click a green spot to put it down, Esc to cancel':'click a house, tree, mountain or the station to pick it up'):tool==='look'?'drag to turn, right-drag to move, wheel to zoom':'click or drag to build, middle-drag to turn, Esc to stop'}${world.readable?'':' · your saved city could not be read, so building is off'} · ${Math.round(frames*1000/(t-last))} fps · ${r.calls} draw calls · ${Math.round(r.triangles/1000)}k triangles`;frames=0;last=t}});
+ if(t-last>1000){const r=renderer.info.render;info.textContent=`City of Code · ${tool==='move'?(carried?'click a green spot to put it down, Esc to cancel':'click a house, tree, mountain, station or the power station to pick it up'):tool==='look'?'drag to turn, right-drag to move, wheel to zoom':'click or drag to build, middle-drag to turn, Esc to stop'}${world.readable?'':' · your saved city could not be read, so building is off'} · ${Math.round(frames*1000/(t-last))} fps · ${r.calls} draw calls · ${Math.round(r.triangles/1000)}k triangles`;frames=0;last=t}});
 }catch(e){info.textContent='The 3D preview failed to load: '+e.message;console.error(e)}
 </script></body></html>
