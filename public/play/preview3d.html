@@ -560,7 +560,7 @@ const levels=new Map(),closed=new Set(),afoot=new Set(),held=new Map(),gates=new
 const lampRed=new THREE.MeshBasicMaterial(),lampDim=matFor('#4a1512'),boomWhite=matFor('#e8e4da'),boomRed=matFor('#b9473f'),postDark=matFor('#3a3e47');lampRed.color.setRGB(3,.15,.1);
 function buildLevels(){levels.clear();closed.clear();gates.traverse(o=>o.geometry?.dispose());gates.clear();booms.length=0;
  for(const i of rail)if(road[i]){const x=i%N,y=i/N|0,h=!!(roadAt(x-1,y)||roadAt(x+1,y));levels.set(i,h);
-  const at=new THREE.Group();at.position.set(x+.5,0,y+.5);at.rotation.y=h?0:-Math.PI/2;gates.add(at);const e=road[i]===2?.54:.44;
+  const at=new THREE.Group();at.position.set(x+.5,0,y+.5);at.rotation.y=h?0:-Math.PI/2;gates.add(at);const e=road[i]===2?.6:.52;// outside the footpath
   // one gate on each approach, hinged on the driver's left; x runs along the road here
   for(const s of[-1,1]){const hinge=new THREE.Group();hinge.position.set(s*.46,0,s*e);at.add(hinge);
    block(hinge,.05,.3,.05,0,.15,0,postDark);const lamps=[-.05,.05].map(z=>block(hinge,.04,.04,.04,0,.34,z,lampDim));
@@ -707,7 +707,8 @@ function walk(dt){afoot.clear();people.forEach((p,k)=>{let w=way(p.from,p.to),d=
  if(nd>=w.len){const n=onward(p.to,p.from);p.from=p.to;p.to=n;nd-=w.len;w=way(p.from,p.to);nd=Math.min(nd,w.len)}
  p.t=nd/w.len;
  // someone already on the track: the train waits for them
- {const g=p.to>>2;if(levels.has(g)&&(p.from>>2!==g?nd>.02:(p.from^p.to)===(levels.get(g)?1:2)))afoot.add(g)}
+ {const g=p.to>>2;if(levels.has(g)&&(p.from>>2!==g?nd>.02:(p.from^p.to)===(levels.get(g)?1:2)))afoot.add(g);
+  const h=p.from>>2;if(h!==p.to>>2&&levels.has(h)&&nd<w.len-.02)afoot.add(h)}
  let j=0,rest=nd,leg=0;for(;;){leg=Math.hypot(w.pts[j+1][0]-w.pts[j][0],w.pts[j+1][1]-w.pts[j][1]);if(rest<=leg||j===w.pts.length-2)break;rest-=leg;j++}
  // waiting people face the way they are about to cross
  if(stood&&j<w.pts.length-2){j++;rest=0;leg=Math.hypot(w.pts[j+1][0]-w.pts[j][0],w.pts[j+1][1]-w.pts[j][1])}
