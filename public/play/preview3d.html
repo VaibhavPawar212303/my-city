@@ -53,12 +53,18 @@ ${between(c07,'function hillH(','// the same tile as a soft 3D mesh')}
 // same rules as the game's tools
 const blocked=new Set();
 const fits=(x,y)=>{for(let j=0;j<2;j++)for(let k=0;k<2;k++)if(!free(x+k,y+j)||fences.has(I(x+k,y+j))||blocked.has(I(x+k,y+j)))return false;return true};
+// a level crossing is straight road over straight rail, at right angles; adding (rl/rd) must not spoil one here or next door
+const crossOK=(i,rl,rd)=>{const x=i%N,y=i/N|0;return[[0,0],[1,0],[-1,0],[0,1],[0,-1]].every(([ox,oy])=>{const a=x+ox,b=y+oy;if(!inb(a,b))return true;
+  const has=(p,q,set,extra)=>inb(p,q)&&(set(I(p,q))||I(p,q)===extra),R=(p,q)=>has(p,q,j=>rail.has(j),rl),D=(p,q)=>has(p,q,j=>road[j],rd);
+  if(!(R(a,b)&&D(a,b)))return true;
+  const rx=R(a-1,b)||R(a+1,b),ry=R(a,b-1)||R(a,b+1),dx=D(a-1,b)||D(a+1,b),dy=D(a,b-1)||D(a,b+1);
+  return rx!==ry&&dx!==dy&&rx!==dx})};
 const can=(tool,x,y)=>{if(!inb(x,y)||blocked.has(I(x,y)))return false;const i=I(x,y);
  if(tool==='land')return terr[i]===1&&!road[i]&&!occ[i];
  // open ground only: never under a road, building, rail or mountain, and never on a reserved lot
  if(tool==='water')return(terr[i]===0||terr[i]===3)&&!road[i]&&!occ[i]&&!hills.has(i)&&!rail.has(i);
- if(tool==='rail')return terr[i]===0&&!road[i]&&!occ[i]&&!hills.has(i)&&!fences.has(i)&&!rail.has(i);
- if(tool==='road'||tool==='road2')return terr[i]!==2&&terr[i]!==1&&!occ[i]&&road[i]!==(tool==='road'?1:2)&&!hills.has(i)&&!rail.has(i);
+ if(tool==='rail')return terr[i]===0&&!occ[i]&&!hills.has(i)&&!fences.has(i)&&!rail.has(i)&&crossOK(i,i,-1);
+ if(tool==='road'||tool==='road2')return terr[i]!==2&&terr[i]!==1&&!occ[i]&&road[i]!==(tool==='road'?1:2)&&!hills.has(i)&&crossOK(i,-1,i);
  if(tool==='house')return fits(x,y);
  if(tool==='tree')return free(x,y)&&!fences.has(i)&&!trees.has(i);
  
@@ -75,7 +81,7 @@ const apply=(tool,x,y)=>{if(!can(tool,x,y))return false;const i=I(x,y);
  // one click takes the whole mountain
  else if(hills.has(i))cluster(i).forEach(j=>hills.delete(j));
  else if(occ[i]){blds.splice(occ[i]-1,1);rebuildOcc()}
- else if(rail.has(i))rail.delete(i);else if(road[i])road[i]=0;else trees.delete(i);
+ else if(road[i])road[i]=0;else if(rail.has(i))rail.delete(i);else trees.delete(i);
  return true};
 // a lifted thing is a list of squares relative to the square it was grabbed by
 const lift=(x,y)=>{if(!inb(x,y))return null;const i=I(x,y),rel=(j,v)=>({dx:j%N-x,dy:(j/N|0)-y,i:j,v});
@@ -187,7 +193,7 @@ function divided(x,y){const w=roadAt(x-1,y)||I(x,y)===GATE,e=roadAt(x+1,y),n=roa
 const crossings=new Map();
 function findCrossings(){crossings.clear();
  const sides=i=>{const x=i%N,y=i/N|0;return[roadAt(x-1,y)||i===GATE,roadAt(x+1,y),roadAt(x,y-1),roadAt(x,y+1)]};
- const straight=i=>{if(!road[i]||terr[i]===1||i===GATE)return null;const[w,e,n,d]=sides(i);return w&&e&&!n&&!d?true:n&&d&&!w&&!e?false:null};
+ const straight=i=>{if(!road[i]||terr[i]===1||i===GATE||[0,1,-1,N,-N].some(k=>rail.has(i+k)))return null;const[w,e,n,d]=sides(i);return w&&e&&!n&&!d?true:n&&d&&!w&&!e?false:null};
  const add=i=>{const h=straight(i),x=i%N,y=i/N|0;if(h===null)return false;
   if([...crossings.keys()].some(k=>Math.abs(k%N-x)+Math.abs((k/N|0)-y)<3))return false;crossings.set(i,h);return true};
  road.forEach((r,i)=>{if(!r||sides(i).filter(Boolean).length<3)return;const x=i%N,y=i/N|0;
@@ -337,7 +343,7 @@ const lampSpots=[];
 function buildLights(){lampSpots.length=0;lightL.children.forEach(o=>o.geometry.dispose());lightL.clear();const g=new THREE.Group();g.userData.throwaway=true;
  const box=(w,h,d,x,y,z,m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.set(x,y,z);g.add(q)};
  const post=(x,z)=>box(.025,.62,.025,x,.31,z,armM),head=(x,z,dx,dz)=>{box(dx?.14:.018,.018,dz?.14:.018,x+dx*.07,.62,z+dz*.07,armM);box(.06,.025,.06,x+dx*.15,.605,z+dz*.15,lampM);lampSpots.push([x+dx*.15,z+dz*.15])};
- for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!roadAt(x,y))continue;const d=divided(x,y);
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!roadAt(x,y)||rail.has(I(x,y)))continue;const d=divided(x,y);
   if(d){const ax=d==='x';box(ax?1:.12,.035,ax?.12:1,x+.5,.02,y+.5,kerbM);if((ax?x:y)%2)continue;post(x+.5,y+.5);for(const k of[-1,1])head(x+.5,y+.5,ax?0:k,ax?k:0);continue}
   if(road[I(x,y)]!==1)continue;
   for(const ax of[true,false]){const nx=x+(ax?0:1),ny=y+(ax?1:0);if((ax?x:y)%3!==1||roadAt(nx,ny)||inb(nx,ny)&&terr[I(nx,ny)]===1||!(ax?roadAt(x-1,y)||roadAt(x+1,y):roadAt(x,y-1)||roadAt(x,y+1)))continue;
@@ -549,10 +555,26 @@ const units=[];
 const railL=layer(),SIDE4=[[1,0],[0,1],[-1,0],[0,-1]];
 const ownTrack=(x,y)=>stations.some(st=>y===st.r&&x>=st.x0&&x<st.x0+st.w);
 const hasRail=(x,y)=>ownTrack(x,y)||tunnels.has(K(x,y))||(inb(x,y)?rail.has(I(x,y)):north.has(K(x,y)));
-function buildRails(){railL.children.forEach(o=>o.geometry.dispose());railL.clear();const g=new THREE.Group();g.userData.throwaway=true;
+// level crossings: square -> true if the road runs east-west; closed holds those a train is on or near
+const levels=new Map(),closed=new Set(),afoot=new Set(),held=new Map(),gates=new THREE.Group(),booms=[];scene.add(gates);
+const lampRed=new THREE.MeshBasicMaterial(),lampDim=matFor('#4a1512'),boomWhite=matFor('#e8e4da'),boomRed=matFor('#b9473f'),postDark=matFor('#3a3e47');lampRed.color.setRGB(3,.15,.1);
+function buildLevels(){levels.clear();closed.clear();gates.traverse(o=>o.geometry?.dispose());gates.clear();booms.length=0;
+ for(const i of rail)if(road[i]){const x=i%N,y=i/N|0,h=!!(roadAt(x-1,y)||roadAt(x+1,y));levels.set(i,h);
+  const at=new THREE.Group();at.position.set(x+.5,0,y+.5);at.rotation.y=h?0:-Math.PI/2;gates.add(at);const e=road[i]===2?.54:.44;
+  // one gate on each approach, hinged on the driver's left; x runs along the road here
+  for(const s of[-1,1]){const hinge=new THREE.Group();hinge.position.set(s*.46,0,s*e);at.add(hinge);
+   block(hinge,.05,.3,.05,0,.15,0,postDark);const lamps=[-.05,.05].map(z=>block(hinge,.04,.04,.04,0,.34,z,lampDim));
+   const arm=new THREE.Group();arm.position.y=.2;hinge.add(arm);for(let k=0;k<6;k++)block(arm,.025,.028,e*2*.92/6,0,0,-s*(k+.5)*e*2*.92/6,k%2?boomRed:boomWhite);
+   booms.push({i,s,arm,lamps,a:1})}}}
+const inside=i=>held.has('j'+i)||afoot.has(i);
+function moveGates(dt,clock){for(const b of booms){const shut=closed.has(b.i),to=shut?(inside(b.i)?b.a:0):1;b.a+=Math.max(-dt*1.6,Math.min(dt*1.6,to-b.a));
+  b.arm.rotation.x=b.s*b.a*1.45;b.lamps.forEach((l,k)=>l.material=shut&&(clock*2.5|0)%2===k?lampRed:lampDim)}}
+function buildRails(){buildLevels();railL.children.forEach(o=>o.geometry.dispose());railL.clear();const g=new THREE.Group();g.userData.throwaway=true;
  const piece=(w,h,a,b,side,y,m,len)=>{const dx=b[0]-a[0],dz=b[1]-a[1],d=Math.hypot(dx,dz),x=(a[0]+b[0])/2-dz/d*side,z=(a[1]+b[1])/2+dx/d*side;
   const q=block(g,w,h,len||d+.012,x,y,z,m);q.lookAt(x+dx,y,z+dz)};
- const lay=pts=>{for(let k=1;k<pts.length;k++){const a=pts[k-1],b=pts[k],d=Math.hypot(b[0]-a[0],b[1]-a[1]);piece(.66,.03,a,b,0,.006,gravel);for(const s of[-.16,.16])piece(.035,.035,a,b,s,.055,iron);
+ const lay=(pts,deck)=>{for(let k=1;k<pts.length;k++){const a=pts[k-1],b=pts[k],d=Math.hypot(b[0]-a[0],b[1]-a[1]);for(const s of[-.16,.16])piece(.035,.035,a,b,s,.055,iron);
+   // on a crossing the road is planked up to the rails instead of ballast and sleepers
+   if(deck){piece(.27,.024,a,b,0,.038,dark);for(const s of[-.25,.25])piece(.13,.024,a,b,s,.038,dark);continue}piece(.66,.03,a,b,0,.006,gravel);
    const n=Math.max(1,Math.round(d/.22));for(let j=0;j<n;j++){const u=(j+.5)/n,c=[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];piece(.56,.025,c,[c[0]+(b[0]-a[0])/d,c[1]+(b[1]-a[1])/d],0,.028,timber,.09)}}};
  const cells=[];for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(hasRail(x,y))cells.push([x,y]);
  for(const t of new Set([...north,...tunnels,...stations.flatMap(st=>Array.from({length:st.w},(_,k)=>K(st.x0+k,st.r)))])){const c=t.split(',').map(Number);if(!inb(...c))cells.push(c)}
@@ -565,7 +587,7 @@ function buildRails(){railL.children.forEach(o=>o.geometry.dispose());railL.clea
   if(!c.length)c=[SIDE4[0],SIDE4[2]];if(c.length===1)c=[c[0],[-c[0][0],-c[0][1]]];
   if(c.length===2&&c[0][0]*c[1][0]+c[0][1]*c[1][1]===0){const[a,b]=c,ox=cx+(a[0]+b[0])*.5,oy=cy+(a[1]+b[1])*.5;
    lay(Array.from({length:6},(_,k)=>{const t=k/5*Math.PI/2;return[ox-b[0]*.5*Math.cos(t)-a[0]*.5*Math.sin(t),oy-b[1]*.5*Math.cos(t)-a[1]*.5*Math.sin(t)]}))}
-  else for(const[dx,dy]of c)lay([[cx,cy],[cx+dx*.5,cy+dy*.5]])}
+  else for(const[dx,dy]of c)lay([[cx,cy],[cx+dx*.5,cy+dy*.5]],inb(x,y)&&levels.has(I(x,y)))}
  bake(g,railL)}
 
 // a line for each separate run of track with a station on it: straight on where it can, otherwise round the bend
@@ -620,11 +642,23 @@ function mustWait(t,next,appearing){const{ride}=t,line=appearing||t.line;
  return trains.some(o=>{if(o===t||!o.line)return false;const shared=k=>line.squares.has(k)&&o.line.squares.has(k);
   const enters=appearing?t.cars.some((_,n)=>shared(squareAt(line,Math.max(0,next-n*1.27)))):shared(squareAt(line,next+.7))&&!shared(squareAt(line,ride.s+.7));
   return enters&&o.cars.some((c,n)=>{const s=o.ride.s-n*1.27;return c.visible&&[s-.55,s,s+.55].some(u=>shared(squareAt(o.line,u)))})})}
+// the crossing under a point of a line, or -1
+const levelAt=(line,s)=>{const q=onLine(line,s),x=Math.floor(q[0]),y=Math.floor(q[1]),i=I(x,y);return inb(x,y)&&levels.has(i)?i:-1};
+// a car is on, or committed to, a crossing this train is about to run onto (or appear on)
+function carOn(t,next,appearing){const line=appearing||t.line,taken=s=>{const i=levelAt(line,s);return i>=0&&(held.has('j'+i)||afoot.has(i))?i:-1};
+ if(appearing)return t.cars.some((_,n)=>taken(Math.max(0,next-n*1.27))>=0);
+ const i=levelAt(line,next+.7);return i>=0&&levelAt(line,t.ride.s+.7)!==i&&(inside(i)||booms.some(b=>b.i===i&&b.a>.05))}
+// gates shut under a train and some way ahead of a moving one
+const AHEAD=6;
+function findClosed(){closed.clear();if(!levels.size)return;for(const{line,ride,cars}of trains){if(!line)continue;
+  const end=Math.min(line.len,ride.s+.7+(ride.done||ride.wait>1.5?0:AHEAD));
+  for(let s=Math.max(0,ride.s-(cars.length-1)*1.27-.7);s<=end;s+=.4){const i=levelAt(line,s);if(i>=0)closed.add(i)}}}
 function runTrain(dt){clock+=dt;const busy=new Set();
- for(const t of trains){const{line}=t;if(!line)continue;advance(t,dt,(next,appearing)=>mustWait(t,next,appearing));const{ride}=t;
+ for(const t of trains){const{line}=t;if(!line)continue;advance(t,dt,(next,appearing)=>mustWait(t,next,appearing)||carOn(t,next,appearing));const{ride}=t;
   t.cars.forEach((c,n)=>{const s=ride.s-n*1.27,a=onLine(line,s-.4),b=onLine(line,s+.4);c.position.set((a[0]+b[0])/2,0,(a[1]+b[1])/2);c.rotation.y=Math.atan2(a[1]-b[1],b[0]-a[0]);c.visible=s>-.3&&s<line.len+.3});
   if(ride.at>=0&&ride.wait>0)busy.add(ride.at)}
- stations.forEach((_,n)=>{const on=busy.has(n);units[n].lamps(on);units[n].walkRiders(dt,on,clock)})}
+ stations.forEach((_,n)=>{const on=busy.has(n);units[n].lamps(on);units[n].walkRiders(dt,on,clock)})
+ findClosed();moveGates(dt,clock)}
 function setStations(list){stations=list;sel=Math.min(sel,stations.length-1);claim();extras.stations=stations;delete extras.station;keepExtras()}
 const placeStation=st=>setStations(stations.map((o,n)=>n===sel?st:o));
 buildRails();setLine();runTrain(0);
@@ -665,11 +699,15 @@ function populate(){const roads=[];road.forEach((r,i)=>r&&roads.push(i));const w
  people.forEach((p,k)=>{p.base??=p.size;p.size=p.base*(k%4<2?1:.62)});
  dress()}
 // everyone walks at the same pace and keeps left, so nobody walks through anybody
-function walk(dt){people.forEach((p,k)=>{let w=way(p.from,p.to),d=p.t*w.len,nd=d+dt*PACE,stood=false;
+function walk(dt){afoot.clear();people.forEach((p,k)=>{let w=way(p.from,p.to),d=p.t*w.len,nd=d+dt*PACE,stood=false;
+ // a train is coming: stop before stepping into the crossing's square, short of the gate
+ const gate=p.to>>2,entering=p.from>>2!==gate;if(entering&&d<.02&&closed.has(gate)){nd=d;stood=true}
  // at the kerb until the green man shows
  if(w.kerb>=0&&d<=w.kerb+1e-6&&nd>w.kerb&&!walkGo(w.sq)){nd=w.kerb;stood=true}
  if(nd>=w.len){const n=onward(p.to,p.from);p.from=p.to;p.to=n;nd-=w.len;w=way(p.from,p.to);nd=Math.min(nd,w.len)}
  p.t=nd/w.len;
+ // someone already on the track: the train waits for them
+ {const g=p.to>>2;if(levels.has(g)&&(p.from>>2!==g?nd>.02:(p.from^p.to)===(levels.get(g)?1:2)))afoot.add(g)}
  let j=0,rest=nd,leg=0;for(;;){leg=Math.hypot(w.pts[j+1][0]-w.pts[j][0],w.pts[j+1][1]-w.pts[j][1]);if(rest<=leg||j===w.pts.length-2)break;rest-=leg;j++}
  // waiting people face the way they are about to cross
  if(stood&&j<w.pts.length-2){j++;rest=0;leg=Math.hypot(w.pts[j+1][0]-w.pts[j][0],w.pts[j+1][1]-w.pts[j][1])}
@@ -707,9 +745,9 @@ buildSignals();
 const DIRS=[[1,0],[0,1],[-1,0],[0,-1]],LANE=.15,MAXC=24;
 const open=(i,d)=>i===GATE&&d===2||roadAt(i%N+DIRS[d][0],(i/N|0)+DIRS[d][1]),step1=(i,d)=>i+DIRS[d][0]+DIRS[d][1]*N;
 // junctions and dead ends take one car at a time, other squares one car per direction
-const laneKey=(i,d)=>[0,1,2,3].filter(k=>open(i,k)).length===2?i+':'+d:'j'+i;
+const laneKey=(i,d)=>[0,1,2,3].filter(k=>open(i,k)).length===2&&!levels.has(i)?i+':'+d:'j'+i;
 const turnFrom=(i,d)=>{const back=(d+2)%4,list=[0,1,2,3].filter(k=>k!==back&&open(i,k));return list.length?any(list):back};
-const held=new Map(),cars=[],models=[];
+const cars=[],models=[];
 const shade2=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.22,depthWrite:false}),shadeG=new THREE.PlaneGeometry(.44,.22).rotateX(-Math.PI/2);
 const carModel=k=>{if(!models[k]){const g=new THREE.Group(),m=S3.buildCar(['sedan','taxi','hatch','suv','van','pickup'][k],['#b9473f','#e2b12c','#2d5f94','#3d7d5a','#e8e4da','#4a4c52'][k]);
   const root=new THREE.Group();m.scale.setScalar(.6);root.add(m);g.add(new THREE.Mesh(flatten(root),paintM));const sh=new THREE.Mesh(shadeG,shade2);sh.position.y=.004;g.add(sh);models[k]=g}
@@ -725,7 +763,7 @@ function path(c){const x=c.i%N+.5,z=(c.i/N|0)+.5,[ax,az]=DIRS[c.d1],[bx,bz]=DIRS
  c.obj.position.set(at(0),0,at(1));c.obj.rotation.y=Math.atan2(-tan(1),tan(0))}
 const release=c=>{for(const[k,v]of held)if(v===c)held.delete(k)};
 // put a car on a free lane, clear of every other car
-function park(c){for(let tries=0;tries<200;tries++){const i=any(roadList),d=Math.random()*4|0;if(!open(i,(d+2)%4)||held.has(laneKey(i,d)))continue;
+function park(c){for(let tries=0;tries<200;tries++){const i=any(roadList),d=Math.random()*4|0;if(!open(i,(d+2)%4)||levels.has(i)||held.has(laneKey(i,d)))continue;
   Object.assign(c,{i,d1:d,d2:turnFrom(i,d),s:.5,route:[],wait:0,key:laneKey(i,d)});path(c);
   if(cars.some(o=>o!==c&&Math.hypot(o.obj.position.x-c.obj.position.x,o.obj.position.z-c.obj.position.z)<.9))continue;held.set(c.key,c);return true}return false}
 let roadList=[];
@@ -741,7 +779,7 @@ function populateCars(){roadList=[];road.forEach((r,i)=>r&&roadList.push(i));con
 // never enter a junction without also holding the way out of it, so two cars can't block each other in the middle
 function reserve(c){reserveFrom(c,step1(c.i,c.d2),c.d2)}
 function reserveFrom(c,i,d){const route=[];
- while(route.length<20){const d2=turnFrom(i,d),key=laneKey(i,d),who=held.get(key);if(who&&who!==c)return;route.push({i,d1:d,d2,key});if(key[0]!=='j'||i===GATE&&d2===2)break;i=step1(i,d2);d=d2}
+ while(route.length<20){const d2=turnFrom(i,d),key=laneKey(i,d),who=held.get(key);if(who&&who!==c||closed.has(i))return;route.push({i,d1:d,d2,key});if(key[0]!=='j'||i===GATE&&d2===2)break;i=step1(i,d2);d=d2}
  for(const r of route)held.set(r.key,c);c.route=route}
 // past the gate tile cars are on the tunnel road: x runs from 0 at the city edge to PORT at the mouth
 const at_=(c,x,west)=>{c.obj.position.set(x,0,TY+.5+(west?LANE:-LANE));c.obj.rotation.y=west?Math.PI:0;c.obj.visible=x>PORT-.4};
@@ -763,8 +801,10 @@ function drive(dt){sigT+=dt;showSignals();for(const c of cars){if(c.out){tunnel(
    if(s1>=1){release(c);c.route=[];c.out={way:'out',x:1-s1};at_(c,c.out.x,true);continue}
    c.s=s1;path(c);continue}
   if(crossings.has(c.i)&&c.d1===c.d2&&c.s<=.17&&!carGo(c.i))s1=Math.min(s1,.17);
+  if(c.route.length&&c.s<=.6&&c.key[0]!=='j'&&c.route.some(r=>closed.has(r.i))){for(const r of c.route)if(r.key!==c.key&&held.get(r.key)===c)held.delete(r.key);c.route=[]}
   if(s1>=.6&&!c.route.length&&open(c.i,c.d2))reserve(c);
   if(!c.route.length&&s1>.6){s1=Math.max(c.s,.6);c.wait+=dt;if(c.wait>20){release(c);park(c);continue}}else c.wait=0;
+  if(!c.route.length&&closed.has(step1(c.i,c.d2)))c.wait=0;// queueing at a shut gate is not being stuck
   if(s1>=1&&c.route.length){const r=c.route.shift();if(c.key!==r.key&&!c.route.some(q=>q.key===c.key))held.delete(c.key);Object.assign(c,{i:r.i,d1:r.d1,d2:r.d2,key:r.key});s1-=1}
   c.s=Math.min(s1,1);path(c)}}
 populateCars();
