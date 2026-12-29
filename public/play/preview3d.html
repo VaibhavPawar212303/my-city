@@ -622,7 +622,8 @@ const coaches=Array.from({length:4},(_,n)=>{const car=new THREE.Group(),engine=n
 const trains=[];let clock=0;
 function setLine(){while(units.length<stations.length)units.push(makeStation());
  units.forEach((u,n)=>{const st=stations[n];u.g.visible=!!st;if(st){u.g.position.set(st.x0+st.w/2,0,st.r+.5);u.buildEnds(st.w)}});
- const lines=findLines(),turned=findLines(true);
+ // there are no passing loops, so a line gets no train of its own when another already calls at all its stations
+ const lines=[],turned=findLines(true);for(const l of findLines().sort((a,b)=>b.stops.length-a.stops.length))if(!lines.some(k=>l.stops.every(a=>k.stops.some(b=>a.n===b.n))))lines.push(l);
  while(trains.length<lines.length){const set=coaches.map(c=>c.clone());set.forEach(c=>scene.add(c));trains.push({cars:set,key:''})}
  trains.forEach((t,n)=>{const line=lines[n],other=line&&turned.find(l=>l.first===line.first),key=line?JSON.stringify([line,other]):'';if(key===t.key)return;t.key=key;t.line=line;t.other=other;t.cars.forEach(c=>c.visible=false);if(line)restart(t,2)})}
 // at an open end the whole train stands on the track; from a tunnel it drives out
