@@ -673,8 +673,30 @@ const wood=S3.M(0xb58b52,.8),slab=S3.M(0xbfb8a6,.9);
 for(let i=0;i<6;i++){const x=21.5+(i%3)*4,z=i<3?18.5:22.5;for(const dx of[-.6,.6])for(const dz of[-.6,.6])town.add(S3.at(S3.rbox(.08,1.1,.08,.01,wood),x+dx,0,z+dz));for(const h of[.45,.95])town.add(S3.at(S3.rbox(1.3,.07,1.3,.01,slab),x,h,z))}
 const stadium=S3.buildStadium();stadium.scale.setScalar(1.15);stadium.position.set(8.9,0,3.9);town.add(stadium);
 bake(town);
-for(const[name,col,x,z,id]of labels){const l=document.createElement('canvas');l.width=256;l.height=64;const g=l.getContext('2d');g.fillStyle=col;g.beginPath();g.roundRect(0,0,256,64,14);g.fill();g.fillStyle='#fff';g.font='800 34px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(name,128,34);
- const t=new THREE.CanvasTexture(l);t.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,sizeAttenuation:false}));sp.scale.set(.09,.0225,1);sp.position.set(x,3.6,z);sp.userData.id=id;scene.add(sp)}
+// ---- coding progress: the lessons save their stars in this browser; each chapter building shows how far you are ----
+const COURSE=[['c1',0,19],['c2',20,25],['c3',26,31]];// each chapter's lessons, as CHAPS in app3.js
+function chapterProgress(save,lang,from,to){const stars=save?.[lang]?.stars||(lang==='c'&&save?.stars)||{};let done=0,sum=0;const left=[];
+ for(let i=from;i<=to;i++){if(stars[i]){done++;sum+=stars[i]}else left.push(i+1)}return{done,total:to-from+1,stars:sum,left}}
+// what solving a lesson pays, by how hard it is: [first, last, coins]. Each pays once in each language
+const WORTH=[[0,7,5],[8,14,10],[15,19,20],[20,25,15],[26,31,20]];
+const worth=i=>WORTH.find(([a,b])=>i>=a&&i<=b)?.[2]||0;
+function payTasks(e,save){e.tasks??={};let sum=0;
+ for(const lang of['c','java'])for(const[from,to]of WORTH)for(let i=from;i<=to;i++)if(!e.tasks[lang+i]&&!chapterProgress(save,lang,i,i).left.length){e.tasks[lang+i]=1;sum+=worth(i)}
+ e.coins=(e.coins||0)+sum;return sum}
+const learnSave=()=>{try{return JSON.parse(localStorage.getItem('cl_save'))||{}}catch(e){return{}}};
+const signs=labels.map(([name,col,x,z,id])=>{const l=document.createElement('canvas');l.width=256;l.height=104;const g=l.getContext('2d');
+ const t=new THREE.CanvasTexture(l);t.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,sizeAttenuation:false}));sp.scale.set(.09,.0366,1);sp.position.set(x,3.6,z);sp.userData.id=id;scene.add(sp);
+ return{id,name,draw(p){g.clearRect(0,0,256,104);g.fillStyle=col;g.beginPath();g.roundRect(0,0,256,104,16);g.fill();g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.font='800 34px system-ui';g.fillText(name,128,30);
+  g.font='700 26px system-ui';g.fillStyle=p.done===p.total?'#ffe08a':'#fff';g.fillText((p.done===p.total?'\u2713 ':'')+p.done+'/'+p.total+'  \u2605 '+p.stars,128,68);
+  g.fillStyle='rgba(0,0,0,.28)';g.fillRect(20,86,216,8);g.fillStyle='#ffe08a';g.fillRect(20,86,216*p.done/p.total,8);t.needsUpdate=true}}});
+const myBtn=document.createElement('button'),myBox=document.createElement('div');myBtn.type='button';myBtn.id='myBtn';myBtn.textContent='My progress';myBox.id='mine';myBox.hidden=true;myBox.style.cssText='max-height:40vh;overflow:auto;margin-top:6px';
+myBtn.onclick=()=>{myBox.hidden=!myBox.hidden;showLearn()};document.getElementById('boardBtn').before(myBtn,' ');document.getElementById('board').before(myBox);
+function showLearn(){const save=learnSave(),lang=save.lang==='java'?'java':'c';
+ for(const sign of signs){const[,from,to]=COURSE.find(c=>c[0]===sign.id);sign.draw(chapterProgress(save,lang,from,to))}
+ myBox.replaceChildren(...['c','java'].flatMap(l=>{const head=document.createElement('b');head.textContent=l==='c'?'C':'Java';head.style.display='block';
+  return[head,...COURSE.map(([id,from,to])=>{const p=chapterProgress(save,l,from,to),row=document.createElement('div'),a=document.createElement('a');a.href='/play?chapter='+id+'&lang='+l;a.textContent=signs.find(x=>x.id===id).name;
+   row.append(a,' '+p.done+'/'+p.total+' lessons · '+p.stars+'/'+p.total*3+' stars'+(p.left.length?' · left: '+p.left.join(', ')+' ('+p.left.reduce((n,no)=>n+worth(no-1),0)+' coins to earn)':' · all done'));return row})]}))}
+showLearn();addEventListener('pageshow',showLearn);addEventListener('storage',e=>{if(e.key==='cl_save')showLearn()});
 
 const people=[],body=new THREE.Object3D(),limb=new THREE.Object3D(),mat=new THREE.Matrix4(),tint=new THREE.Color();
 // a footpath node is one corner of a road square; links follow the road's edge, so walkers never cross the carriageway
@@ -1197,9 +1219,12 @@ function editFarm(x,y){if(!inb(x,y))return false;const i=I(x,y);
   if(!(eco.seeds[tool]>0)){say('No '+tool+' seeds left. Buy '+tool+' with coins in the panel at the top first.');return true}
   eco.seeds[tool]--;history.push({farms:{...eco.farms},sown:i});if(history.length>60)history.shift();setFarms({...eco.farms,[i]:{g:tool,age:0}});store();showTown()}return true}
 let ecoSaved=0,ecoShown=0;
+// lessons may have been solved since we last looked: on load, coming back to this page, or in another tab
+let learnNew=true;addEventListener('pageshow',()=>{learnNew=true});addEventListener('storage',e=>{if(e.key==='cl_save')learnNew=true});
 function runEco(t){moveFarms(t);if(!world.readable)return;const now=Date.now(),secs=eco.at?Math.max(0,(now-eco.at)/1000):0;eco.at=now;
  const{grown,falls}=catchUp(eco,secs,homes().length);let fell=0;
- {const d=new Date(),sum=payDay(eco,Math.floor((d-d.getTimezoneOffset()*60000)/864e5),earners());if(sum){keepExtras();showTown();say('Your city earned '+sum+' coins. Buy grain with them in the panel at the top.')}}
+ {const d=new Date(),daily=payDay(eco,Math.floor((d-d.getTimezoneOffset()*60000)/864e5),earners()),solved=learnNew?payTasks(eco,learnSave()):0;learnNew=false;
+  if(daily||solved){keepExtras();showTown();say([solved&&'Solved lessons earned you '+solved+' coins.',daily&&'Your city earned '+daily+' coins.'].filter(Boolean).join(' ')+' Buy grain with them in the panel at the top.',8000)}}
  for(const i of grown)young.delete(i);if(grown.length)dirty=true;
  for(;fell<falls;fell++){const b=any(homes());if(!b)break;world.apply('remove',b.x,b.y);for(let k=0;k<30;k++)emit('smoke',b.x+Math.random()*2,.2,b.y+Math.random()*2)}
  if(fell){history.length=0;store()}
