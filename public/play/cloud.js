@@ -38,7 +38,7 @@ const clerk = key => new Promise((done, fail) => {
 });
 
 export async function connect(status) {
-  const signIn = () => { status.innerHTML = '<a href="/sign-in?redirect_url=/play/preview3d.html">Sign in to save your city</a>' };
+  const signIn = () => { status.innerHTML = '<a href="/sign-in?redirect_url=%2Fplay%3Fcity%3D1" target="_top">Sign in to save your city</a>' };
   let user, data;
   try {
     data = await get();

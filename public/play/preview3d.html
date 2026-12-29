@@ -4,7 +4,7 @@
 #tools button{font:600 14px system-ui,sans-serif;padding:8px 14px;border:1px solid #b9b3a5;border-radius:7px;background:#fff;cursor:pointer}#tools button[aria-pressed=true]{background:#ffd966;border-color:#15161a}#tools button:disabled{opacity:.45;cursor:default}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head><body>
-<div id="info"><div id="stat">Loading the 3D city…</div><nav id="chapters" aria-label="Chapters"><a href="/play" style="background:#15161a">← Lessons</a></nav><div id="cloud" role="status"></div><button id="boardBtn" type="button">Leaderboard</button><div id="board" hidden style="max-height:50vh;overflow:auto;margin-top:6px"></div></div>
+<div id="info"><div id="stat">Loading the 3D city…</div><nav id="chapters" aria-label="Chapters"><a href="/play/index.html" style="background:#15161a">← Lessons</a></nav><div id="cloud" role="status"></div><button id="boardBtn" type="button">Leaderboard</button><div id="board" hidden style="max-height:50vh;overflow:auto;margin-top:6px"></div></div>
 <div id="tools" role="toolbar" aria-label="Building tools"><button data-t="look" aria-pressed="true">Look</button><button data-t="road">1-lane road</button><button data-t="road2">2-lane road</button><button data-t="rail">Rail</button><button data-t="tunnel">Tunnel</button><button data-t="land">Land</button><button data-t="water">Water</button><button data-t="station">New station</button><button id="longer">Station +</button><button id="shorter">Station −</button><button data-t="house">House</button><button data-t="tree">Tree</button><button data-t="wheat">Wheat</button><button data-t="rice">Rice</button><button data-t="maize">Maize</button><button data-t="move">Move</button><button data-t="remove">Remove</button><button id="undo" disabled>Undo</button></div>
 <script type="module">
 // The City of Code: the saved city (or the starting one) as a live 3D scene, built from the game's map and model code.
@@ -694,7 +694,7 @@ myBtn.onclick=()=>{myBox.hidden=!myBox.hidden;showLearn()};document.getElementBy
 function showLearn(){const save=learnSave(),lang=save.lang==='java'?'java':'c';
  for(const sign of signs){const[,from,to]=COURSE.find(c=>c[0]===sign.id);sign.draw(chapterProgress(save,lang,from,to))}
  myBox.replaceChildren(...['c','java'].flatMap(l=>{const head=document.createElement('b');head.textContent=l==='c'?'C':'Java';head.style.display='block';
-  return[head,...COURSE.map(([id,from,to])=>{const p=chapterProgress(save,l,from,to),row=document.createElement('div'),a=document.createElement('a');a.href='/play?chapter='+id+'&lang='+l;a.textContent=signs.find(x=>x.id===id).name;
+  return[head,...COURSE.map(([id,from,to])=>{const p=chapterProgress(save,l,from,to),row=document.createElement('div'),a=document.createElement('a');a.href='/play/index.html?chapter='+id+'&lang='+l;a.textContent=signs.find(x=>x.id===id).name;
    row.append(a,' '+p.done+'/'+p.total+' lessons · '+p.stars+'/'+p.total*3+' stars'+(p.left.length?' · left: '+p.left.join(', ')+' ('+p.left.reduce((n,no)=>n+worth(no-1),0)+' coins to earn)':' · all done'));return row})]}))}
 showLearn();addEventListener('pageshow',showLearn);addEventListener('storage',e=>{if(e.key==='cl_save')showLearn()});
 
@@ -883,7 +883,7 @@ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updat
 renderer.shadowMap.needsUpdate=true;
 // ---- click a chapter building (or its name) to open its lessons in the game ----
 const soon=document.createElement('div');soon.setAttribute('role','status');nav.after(soon);
-const openUrl=id=>'/play?chapter='+id,hits=[];
+const openUrl=id=>'/play/index.html?chapter='+id,hits=[];
 const hit=(id,x,z,w,h)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,w));m.position.set(x,h/2,z);m.userData.id=id;m.updateMatrixWorld();hits.push(m)};
 for(const[,id,name,col,cx,cy]of chapters){hit(id,+cx,+cy,2,3);const a=document.createElement('a');a.href=openUrl(id);a.textContent=name;a.style.background=col;nav.appendChild(a)}
 // jumps to the station wherever it has been moved to

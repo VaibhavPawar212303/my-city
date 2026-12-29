@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { usesAppShell } from "../app/(marketing)/_components/app-shell-paths";
 
-const shell = ["/testing", "/testing/leaderboard", "/testing/ui-automation", "/testing/ui-automation/assignment", "/testing/automation/cypress", "/dsa", "/dsa/foundations/tracing"];
-const landing = ["/", "/testingx", "/dsa-old", "/testing/ui-automation/login", "/testing/ui-automation/signup", "/testing/page-objects/shop", "/testing/timeouts/lab", "/testing/cross-browser/shop/cart"];
+const shell = ["/testing", "/testing/leaderboard", "/testing/ui-automation", "/testing/ui-automation/assignment", "/testing/automation/cypress", "/dsa", "/dsa/foundations/tracing", "/code-lab", "/play"];
+const landing = ["/", "/testingx", "/dsa-old", "/playwright", "/testing/ui-automation/login", "/testing/ui-automation/signup", "/testing/page-objects/shop", "/testing/timeouts/lab", "/testing/cross-browser/shop/cart"];
 
 for (const p of shell) assert.equal(usesAppShell(p, true), true, `${p} should use the app shell`);
 for (const p of [...shell, ...landing]) assert.equal(usesAppShell(p, false), false, `${p} signed out should keep the landing frame`);

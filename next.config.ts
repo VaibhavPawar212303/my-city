@@ -20,13 +20,6 @@ const nextConfig: NextConfig = {
     ],
   },
 
-  // Code Lab game: static files in public/play.
-  async rewrites() {
-    return [
-      { source: "/play", destination: "/play/index.html" },
-    ];
-  },
-
   async redirects() {
     return [
       {
@@ -61,6 +54,11 @@ const nextConfig: NextConfig = {
             value: "camera=(), microphone=(), geolocation=()",
           },
         ],
+      },
+      // The Code Lab page shows the game (static files in public/play) in a frame of its own site.
+      {
+        source: "/play/:path*",
+        headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
       },
     ];
   },

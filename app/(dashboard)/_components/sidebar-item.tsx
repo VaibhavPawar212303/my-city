@@ -17,7 +17,7 @@ interface SidebarItemProps {
 export const SidebarItem = ({ icon: Icon, label, href, external }: SidebarItemProps) => {
     const pathname = usePathname();
     const router = useRouter();
-    const isActive = !external && ((pathname === "/" && href === "/") || (pathname === href || pathname?.startsWith(`${href}/`)));
+    const isActive = !external && ((pathname === "/" && href === "/") || (pathname === href || pathname?.startsWith(`${href}/`) || (href === "/code-lab" && pathname === "/play")));
 
     const onClick = () => {
         if (external) {

@@ -6,5 +6,5 @@ const DEMO_PAGE = /^\/testing\/[^/]+\/(lab|shop|login|signup)(\/|$)/;
 // Design: Penpot file 26 / 27 → page "Signed-in layout".
 export function usesAppShell(pathname: string, signedIn: boolean): boolean {
   if (!signedIn || DEMO_PAGE.test(pathname)) return false;
-  return /^\/(testing|dsa)(\/|$)/.test(pathname);
+  return /^\/(testing|dsa|code-lab|play)(\/|$)/.test(pathname);
 }
