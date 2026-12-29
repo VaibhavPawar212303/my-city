@@ -59,14 +59,13 @@ const crossOK=(i,rl,rd)=>{const x=i%N,y=i/N|0;return[[0,0],[1,0],[-1,0],[0,1],[0
   if(!(R(a,b)&&D(a,b)))return true;
   const rx=R(a-1,b)||R(a+1,b),ry=R(a,b-1)||R(a,b+1),dx=D(a-1,b)||D(a+1,b),dy=D(a,b-1)||D(a,b+1);
   return rx!==ry&&dx!==dy&&rx!==dx})};
-// over water a road or rail must carry on from one next to it, so a bridge always starts from the bank
-const touches=(i,has)=>{const x=i%N,y=i/N|0;return[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>inb(x+a,y+b)&&has(I(x+a,y+b)))};
+// a road or rail may be laid on any water, where it stands on piers as a bridge
 const can=(tool,x,y)=>{if(!inb(x,y)||blocked.has(I(x,y)))return false;const i=I(x,y);
  if(tool==='land')return terr[i]===1&&!road[i]&&!rail.has(i)&&!occ[i];
  // open ground only: never under a road, building, rail or mountain, and never on a reserved lot
  if(tool==='water')return(terr[i]===0||terr[i]===3)&&!road[i]&&!occ[i]&&!hills.has(i)&&!rail.has(i);
- if(tool==='rail')return(terr[i]===0||terr[i]===1&&touches(i,j=>rail.has(j)))&&!occ[i]&&!hills.has(i)&&!fences.has(i)&&!rail.has(i)&&crossOK(i,i,-1);
- if(tool==='road'||tool==='road2')return terr[i]!==2&&(terr[i]!==1||touches(i,j=>road[j]))&&!occ[i]&&road[i]!==(tool==='road'?1:2)&&!hills.has(i)&&crossOK(i,-1,i);
+ if(tool==='rail')return terr[i]!==2&&!occ[i]&&!hills.has(i)&&!fences.has(i)&&!rail.has(i)&&crossOK(i,i,-1);
+ if(tool==='road'||tool==='road2')return terr[i]!==2&&!occ[i]&&road[i]!==(tool==='road'?1:2)&&!hills.has(i)&&crossOK(i,-1,i);
  if(tool==='house')return fits(x,y);
  if(tool==='tree')return free(x,y)&&!fences.has(i)&&!trees.has(i);
  
