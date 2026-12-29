@@ -59,12 +59,14 @@ const crossOK=(i,rl,rd)=>{const x=i%N,y=i/N|0;return[[0,0],[1,0],[-1,0],[0,1],[0
   if(!(R(a,b)&&D(a,b)))return true;
   const rx=R(a-1,b)||R(a+1,b),ry=R(a,b-1)||R(a,b+1),dx=D(a-1,b)||D(a+1,b),dy=D(a,b-1)||D(a,b+1);
   return rx!==ry&&dx!==dy&&rx!==dx})};
+// over water a road or rail must carry on from one next to it, so a bridge always starts from the bank
+const touches=(i,has)=>{const x=i%N,y=i/N|0;return[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>inb(x+a,y+b)&&has(I(x+a,y+b)))};
 const can=(tool,x,y)=>{if(!inb(x,y)||blocked.has(I(x,y)))return false;const i=I(x,y);
- if(tool==='land')return terr[i]===1&&!road[i]&&!occ[i];
+ if(tool==='land')return terr[i]===1&&!road[i]&&!rail.has(i)&&!occ[i];
  // open ground only: never under a road, building, rail or mountain, and never on a reserved lot
  if(tool==='water')return(terr[i]===0||terr[i]===3)&&!road[i]&&!occ[i]&&!hills.has(i)&&!rail.has(i);
- if(tool==='rail')return terr[i]===0&&!occ[i]&&!hills.has(i)&&!fences.has(i)&&!rail.has(i)&&crossOK(i,i,-1);
- if(tool==='road'||tool==='road2')return terr[i]!==2&&terr[i]!==1&&!occ[i]&&road[i]!==(tool==='road'?1:2)&&!hills.has(i)&&crossOK(i,-1,i);
+ if(tool==='rail')return(terr[i]===0||terr[i]===1&&touches(i,j=>rail.has(j)))&&!occ[i]&&!hills.has(i)&&!fences.has(i)&&!rail.has(i)&&crossOK(i,i,-1);
+ if(tool==='road'||tool==='road2')return terr[i]!==2&&(terr[i]!==1||touches(i,j=>road[j]))&&!occ[i]&&road[i]!==(tool==='road'?1:2)&&!hills.has(i)&&crossOK(i,-1,i);
  if(tool==='house')return fits(x,y);
  if(tool==='tree')return free(x,y)&&!fences.has(i)&&!trees.has(i);
  
@@ -76,7 +78,7 @@ const apply=(tool,x,y)=>{if(!can(tool,x,y))return false;const i=I(x,y);
  else if(tool==='house'){for(let j=0;j<2;j++)for(let k=0;k<2;k++)trees.delete(I(x+k,y+j));blds.push({t:'house',x,y,v:Math.floor(hash(x+3,y+5)*3)});rebuildOcc()}
  else if(tool==='land'){terr[i]=0;boats.delete(i)}
  else if(tool==='water'){terr[i]=1;trees.delete(i);fences.delete(i)}
- else if(tool==='rail'){rail.add(i);trees.delete(i)}
+ else if(tool==='rail'){rail.add(i);trees.delete(i);boats.delete(i)}
  else if(tool==='tree')trees.set(i,['g','g','w','w','p','y','o'][(Math.random()*7)|0]);
  // one click takes the whole mountain
  else if(hills.has(i))cluster(i).forEach(j=>hills.delete(j));
@@ -360,7 +362,7 @@ const sprayAt=[],turbines=[],spillway=new THREE.CanvasTexture((()=>{const l=docu
 spillway.colorSpace=THREE.SRGBColorSpace;spillway.wrapS=spillway.wrapT=THREE.RepeatWrapping;
 let dam=null;
 const damCells=a=>Array.from({length:a.w*a.d},(_,k)=>[a.x+k%a.w,a.y+(k/a.w|0)]);
-{const open_=(x,y)=>terr[I(x,y)]===1&&!road[I(x,y)]&&!occ[I(x,y)];let at=extras.plant||null;
+{const open_=(x,y)=>terr[I(x,y)]===1&&!road[I(x,y)]&&!rail.has(I(x,y))&&!occ[I(x,y)];let at=extras.plant||null;
  if(!at)for(const[w,d]of[[6,4],[5,3],[4,3]]){let best=1e9;
   for(let y=0;y<=32-d;y++)for(let x=0;x<=32-w;x++){let ok=true;for(let j=0;j<d&&ok;j++)for(let k=0;k<w&&ok;k++)ok=open_(x+k,y+j);
    const far=Math.hypot(x+w/2-16,y+d/2-16);if(ok&&far<best){best=far;at={x,y,w,d}}}
@@ -396,20 +398,21 @@ const damCells=a=>Array.from({length:a.w*a.d},(_,k)=>[a.x+k%a.w,a.y+(k/a.w|0)]);
     dam.at=to;extras.plant=to;keepExtras();whole.position.set(to.x-home.x,0,to.y-home.y);spray()}}}}
 // ---- bridges: a deck on piers wherever a road crosses water, railings, and an arch over each straight span ----
 const bridgeL=layer(),pierM=S3.M(0xbdb8ab,.9),steelM=S3.M(0xc8553d,.6);
-const onWater=(x,y)=>roadAt(x,y)&&ground_(x,y)===1;
+const spanAt=(x,y)=>roadAt(x,y)||inb(x,y)&&rail.has(I(x,y));
+const onWater=(x,y)=>spanAt(x,y)&&ground_(x,y)===1;
 function buildBridges(){bridgeL.children.forEach(o=>o.geometry.dispose());bridgeL.clear();const g=new THREE.Group();g.userData.throwaway=true;
  const box=(w,h,d,x,y,z,m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.set(x,y,z);g.add(q);return q};
- for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!onWater(x,y))continue;const wide=road[I(x,y)]===2,side=(dx,dy)=>wide&&!roadAt(x+dx,y+dy)?.07:0;
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!onWater(x,y))continue;const wide=road[I(x,y)]===2,side=(dx,dy)=>wide&&!spanAt(x+dx,y+dy)?.07:0;
   // the top of the deck is this square of the painted ground, pavements and lane marks included
   const x0=x-side(-1,0),x1=x+1+side(1,0),z0=y-side(0,-1),z1=y+1+side(0,1),top=new THREE.PlaneGeometry(x1-x0,z1-z0),uv=top.attributes.uv;
   for(let k=0;k<4;k++)uv.setXY(k,(x0+uv.getX(k)*(x1-x0))/N,1-(z1-uv.getY(k)*(z1-z0))/N);
-  const t=new THREE.Mesh(top.rotateX(-Math.PI/2),landM);t.position.set((x0+x1)/2,.002,(z0+z1)/2);g.add(t);
+  const t=new THREE.Mesh(top.rotateX(-Math.PI/2),landM);t.position.set((x0+x1)/2,.002,(z0+z1)/2);if(road[I(x,y)])g.add(t);
   box(x1-x0,.07,z1-z0,(x0+x1)/2,-.037,(z0+z1)/2,pierM);
   for(const ox of[.18,.82])for(const oz of[.18,.82]){box(.11,.3,.11,x+ox,-.22,y+oz,pierM);box(.18,.05,.18,x+ox,-.13,y+oz,pierM)}
-  for(const[dx,dy]of[[0,-1],[0,1],[-1,0],[1,0]]){if(roadAt(x+dx,y+dy))continue;const off=wide?.56:.49,cx=x+.5+dx*off,cz=y+.5+dy*off;
+  for(const[dx,dy]of[[0,-1],[0,1],[-1,0],[1,0]]){if(spanAt(x+dx,y+dy))continue;const off=wide?.56:.49,cx=x+.5+dx*off,cz=y+.5+dy*off;
    box(dy?1:.025,.02,dy?.025:1,cx,.12,cz,pierM);for(let k=0;k<4;k++){const u=k*.25-.375;box(.025,.12,.025,cx+(dy?u:0),.06,cz+(dy?0:u),pierM)}}}
  // arches: one over every unbroken straight run of two or more squares
- for(const ax of[true,false]){const at=(x,y)=>onWater(x,y)&&(ax?!roadAt(x,y-1)&&!roadAt(x,y+1):!roadAt(x-1,y)&&!roadAt(x+1,y));
+ for(const ax of[true,false]){const at=(x,y)=>onWater(x,y)&&(ax?!spanAt(x,y-1)&&!spanAt(x,y+1):!spanAt(x-1,y)&&!spanAt(x+1,y));
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!at(x,y)||(ax?at(x-1,y):at(x,y-1)))continue;let len=1,wide=road[I(x,y)]===2;
    while(ax?at(x+len,y):at(x,y+len)){wide=wide||road[I(ax?x+len:x,ax?y:y+len)]===2;len++}
    if(len<2)continue;const high=Math.min(.95,.3+.1*len),rise=u=>.05+high*4*u*(1-u),off=wide?.58:.51,n=len*5;
@@ -884,7 +887,7 @@ function pointed(){const h=ray.intersectObjects([...hillL.children,...houseL.chi
  if(h.object.parent===plantL){const a=h.object.geometry.attributes.aBase,t=[Math.floor(a.getX(h.instanceId)),Math.floor(a.getZ(h.instanceId))];if(inb(...t)&&trees.has(I(...t)))return t}
  const far=i=>Math.hypot(i%N+.5-h.point.x,(i/N|0)+.5-h.point.z),i=[...hills.keys()].sort((a,b)=>far(a)-far(b))[0];return i===undefined?null:[i%N,i/N|0]}
 const tileAt=e=>{aim(e);const m=(tool==='remove'||tool==='move'&&!carried)&&pointed();return m||(ray.ray.intersectPlane(floor,spot)?[Math.floor(spot.x),Math.floor(spot.z)]:null)};
-const wet=()=>Array.from(terr,(t,i)=>t===1&&!road[i]&&!occ[i]?1:0).join('');
+const wet=()=>Array.from(terr,(t,i)=>t===1&&!road[i]&&!rail.has(i)&&!occ[i]?1:0).join('');
 const nearHill=(x,y)=>[...hills.keys()].some(i=>Math.abs(i%N-x)<5&&Math.abs((i/N|0)-y)<5);
 const store=()=>{try{localStorage.setItem('codelab-city-v1',world.save())}catch(e){info.textContent='Could not save this change.'}undoBtn.disabled=!history.length;dirty=true};
 // a fast drag jumps over squares, so fill in every square between two mouse positions
@@ -1103,19 +1106,19 @@ function buildSaplings(){saplings.clear();young.clear();
  growSaplings();if(typeof buildYards==='function'&&yardsReady)buildYards()}
 const growSaplings=()=>{for(const m of saplings.children)m.scale.setScalar(m.userData.full*(.2+.8*(1-(eco.young[m.userData.i]??0)/TREE_TIME)))};
 // farms: ploughed beds (flooded for rice), clumps of real-looking stalks that sway, and a farmyard beside each field
-const MAXF=200,ROWS=25,farmL=new THREE.Group(),breeze={value:0};scene.add(farmL);
+const MAXF=1000,ROWS=25,farmL=new THREE.Group(),breeze={value:0};scene.add(farmL);
 // a geometry painted one colour, so that everything can share one material
 const inked=(g,c)=>{g=g.index?g.toNonIndexed():g;const n=g.attributes.position.count,a=new Float32Array(n*3),k=new THREE.Color(c);for(let i=0;i<n;i++)k.toArray(a,i*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));g.deleteAttribute('uv');return g};
 const fBox=(w,h,d,c,x=0,y=0,z=0)=>inked(new THREE.BoxGeometry(w,h,d),c).translate(x,y+h/2,z);
 const fRod=(r0,r1,h,c,x=0,y=0,z=0,n=7)=>inked(new THREE.CylinderGeometry(r1,r0,h,n),c).translate(x,y+h/2,z);
-const fBall=(r,c,x,y,z,sx=1,sy=1,sz=1)=>inked(new THREE.IcosahedronGeometry(r,1),c).scale(sx,sy,sz).translate(x,y,z);
+const fBall=(r,c,x,y,z,sx=1,sy=1,sz=1,detail=1)=>inked(new THREE.IcosahedronGeometry(r,detail),c).scale(sx,sy,sz).translate(x,y,z);
 // one clump of five stalks, one unit tall
 function clump(kind){const parts=[];for(let k=0;k<5;k++){const a=k*2.4,r=k?.055:0,x=Math.cos(a)*r,z=Math.sin(a)*r,h=.78+.22*hash(k,kind.length);
   parts.push(fRod(.009,.004,h*.82,'#d9d9c4',x,0,z,3));
   if(kind==='maize'){for(let l=0;l<3;l++)parts.push(inked(new THREE.ConeGeometry(.06,.3,3),'#cfe0b8').scale(1,1,.18).translate(0,.15,0).rotateZ(l%2?1:-1).rotateY(a+l*2).translate(x,h*(.2+l*.2),z));
-   parts.push(fBall(.036,'#ffd23a',x+.03,h*.55,z,1,2.6,1),fRod(.012,0,h*.2,'#f3e3b0',x,h*.82,z,4))}
-  else if(kind==='rice')parts.push(fBall(.018,'#fff6d0',x+Math.cos(a)*.035,h*.8,z+Math.sin(a)*.035,1,2.4,1),inked(new THREE.ConeGeometry(.012,h*.7,3),'#dbe8c4').translate(0,h*.35,0).rotateZ(.45).rotateY(a).translate(x,0,z));
-  else parts.push(fBall(.021,'#fff1c2',x,h*.88,z,1,2.8,1),fRod(.006,0,.12,'#fff8dc',x,h*.95,z,3))}
+   parts.push(fBall(.036,'#ffd23a',x+.03,h*.55,z,1,2.6,1,0),fRod(.012,0,h*.2,'#f3e3b0',x,h*.82,z,4))}
+  else if(kind==='rice')parts.push(fBall(.018,'#fff6d0',x+Math.cos(a)*.035,h*.8,z+Math.sin(a)*.035,1,2.4,1,0),inked(new THREE.ConeGeometry(.012,h*.7,3),'#dbe8c4').translate(0,h*.35,0).rotateZ(.45).rotateY(a).translate(x,0,z));
+  else parts.push(fBall(.021,'#fff1c2',x,h*.88,z,1,2.8,1,0),fRod(.006,0,.12,'#fff8dc',x,h*.95,z,3))}
  return mergeGeometries(parts)}
 const cropM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85,flatShading:true});
 cropM.onBeforeCompile=s=>{s.uniforms.wind=breeze;s.vertexShader='uniform float wind;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vec2 at=instanceMatrix[3].xz;float bend=position.y*position.y;transformed.x+=bend*(.13*sin(wind*1.7+at.x*2.3+at.y*.9)+.05*sin(wind*4.1+at.y*5.0));transformed.z+=bend*.06*sin(wind*1.3+at.x*1.1);')};
@@ -1125,12 +1128,14 @@ const water=new THREE.InstancedMesh(new THREE.BoxGeometry(.9,.006,.9).translate(
 for(const m of[soil,water]){m.frustumCulled=false;m.receiveShadow=true;m.count=0;farmL.add(m)}
 {const m=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),v=new THREE.Vector3(),z=new THREE.Vector3(),c=new THREE.Color(),ripe=new THREE.Color(),heights={wheat:.27,rice:.2,maize:.46};
  var showFarms=()=>{let n=0,w=0;const count={wheat:0,rice:0,maize:0};
-  for(const[k,f]of Object.entries(eco.farms)){if(n>=MAXF)break;const i=+k,x=i%N,y=(i/N)|0,g=GRAIN[f.g],u=f.done?0:f.age/g.time,mesh=crops[f.g];
+  // fewer, wider clumps on a big farm, so the number drawn stays near 5000
+  const all=Object.entries(eco.farms),side=all.length<=200?5:all.length<=550?3:2,wide=5/side;
+  for(const[k,f]of all){if(n>=MAXF)break;const i=+k,x=i%N,y=(i/N)|0,g=GRAIN[f.g],u=f.done?0:f.age/g.time,mesh=crops[f.g];
    soil.setMatrixAt(n,m.makeTranslation(x+.5,0,y+.5));soil.setColorAt(n,c.set(f.g==='rice'?'#6e5a3e':'#805a36'));n++;
    if(f.g==='rice')water.setMatrixAt(w++,m.makeTranslation(x+.5,0,y+.5));
    c.set(f.done?'#b59a5c':g.green);if(!f.done)c.lerp(ripe.set(g.ripe),smooth((u-.5)*2));
-   for(let j=0;j<ROWS;j++){const h=heights[f.g]*(f.done?.12:.2+.8*u)*(.85+.3*hash(j,i)),at=count[f.g]++;q.setFromAxisAngle(up,hash(i,j)*6.3);
-    mesh.setMatrixAt(at,m.compose(v.set(x+.14+(j%5)*.18+(hash(j+1,i)-.5)*.05,.02,y+.14+(j/5|0)*.18),q,z.set(1,h,1)));mesh.setColorAt(at,c)}}
+   for(let j=0;j<side*side;j++){const h=heights[f.g]*(f.done?.12:.2+.8*u)*(.85+.3*hash(j,i)),at=count[f.g]++;q.setFromAxisAngle(up,hash(i,j)*6.3);
+    mesh.setMatrixAt(at,m.compose(v.set(x+.5+(j%side-(side-1)/2)*.9/side+(hash(j+1,i)-.5)*.05,.02,y+.5+((j/side|0)-(side-1)/2)*.9/side),q,z.set(wide,h,wide)));mesh.setColorAt(at,c)}}
   soil.count=n;water.count=w;for(const k in crops)crops[k].count=count[k];
   for(const mesh of[soil,water,...Object.values(crops)]){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true}}}
 // ---- farmyards: one beside each field, on a free square of grass ----
@@ -1169,7 +1174,8 @@ function setFarms(farms){for(const i in eco.farms)world.blocked.delete(+i);eco.f
 function editFarm(x,y){if(!inb(x,y))return false;const i=I(x,y);
  if(tool==='remove'){if(!eco.farms[i])return false;const{[i]:gone,...rest}=eco.farms;history.push({farms:{...eco.farms}});setFarms(rest);store();return true}
  if(!GRAIN[tool])return false;
- if(eco.farms[i]?.done||canFarm(i)&&Object.keys(eco.farms).length<MAXF){history.push({farms:{...eco.farms}});if(history.length>60)history.shift();setFarms({...eco.farms,[i]:{g:tool,age:0}});store()}return true}
+ const full=Object.keys(eco.farms).length>=MAXF;if(full&&canFarm(i))say('Your city has the most farm squares it can hold ('+MAXF+'). Remove some to plant elsewhere.');
+ if(eco.farms[i]?.done||canFarm(i)&&!full){history.push({farms:{...eco.farms}});if(history.length>60)history.shift();setFarms({...eco.farms,[i]:{g:tool,age:0}});store()}return true}
 let ecoSaved=0,ecoShown=0;
 function runEco(t){moveFarms(t);if(!world.readable)return;const now=Date.now(),secs=eco.at?Math.max(0,(now-eco.at)/1000):0;eco.at=now;
  const{grown,falls}=catchUp(eco,secs,homes().length);let fell=0;
