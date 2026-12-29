@@ -360,7 +360,7 @@ const keepExtras=()=>{try{localStorage.setItem('codelab-city-extras',JSON.string
 const sprayAt=[],turbines=[],spillway=new THREE.CanvasTexture((()=>{const l=document.createElement('canvas');l.width=l.height=64;const g=l.getContext('2d');g.fillStyle='#8fd0ee';g.fillRect(0,0,64,64);g.fillStyle='#fff';
  for(let k=0;k<60;k++)g.fillRect(hash(k,3)*62,hash(5,k)*54,2+hash(k,k)*3,6+hash(k+2,k)*10);return l})());
 spillway.colorSpace=THREE.SRGBColorSpace;spillway.wrapS=spillway.wrapT=THREE.RepeatWrapping;
-let dam=null;
+let dam=null,mall=null;
 const damCells=a=>Array.from({length:a.w*a.d},(_,k)=>[a.x+k%a.w,a.y+(k/a.w|0)]);
 {const open_=(x,y)=>terr[I(x,y)]===1&&!road[I(x,y)]&&!rail.has(I(x,y))&&!occ[I(x,y)];let at=extras.plant||null;
  if(!at)for(const[w,d]of[[6,4],[5,3],[4,3]]){let best=1e9;
@@ -913,7 +913,7 @@ function editTile(x,y){if(ownPiece(x,y))return editPiece(x,y);if(editFarm(x,y))r
  if(wet()!==sea_)groundDirty=true;if(hill||nearHill(x,y))hillsDirty=true;store()}
 function undo(){const j=history.pop();if(!j)return;carried=null;if(j.stations){setStations(j.stations);store();return}
  if(j.farms){setFarms(j.farms);store();return}
- if(j.plant){dam.move(j.plant);store();return}
+ if(j.plant){j.of.move(j.plant);store();return}
  if(j.track){north.clear();j.track.north.forEach(t=>north.add(t));tunnels.clear();j.track.tunnels.forEach(t=>tunnels.add(t));keepTrack();return}const sea_=wet();world.restore(j);if(wet()!==sea_)groundDirty=true;hillsDirty=true;store()}
 function rebuild(){dirty=false;paintGround();tex.needsUpdate=true;if(groundDirty)buildGround();if(hillsDirty)buildHills();groundDirty=hillsDirty=false;buildPlants();buildHouses();buildLights();buildBridges();buildRails();setLine();buildSignals();buildSaplings();populate();populateCars();refreshFx();renderer.shadowMap.needsUpdate=true;if(lastMove)hover(lastMove)}
 const square=(x,y)=>[[x,y],[x+1,y],[x,y+1],[x+1,y+1]];
@@ -929,7 +929,7 @@ function peakMesh(peak,color){const src=hillL.children[0];if(!src)return null;co
 // Move: the picked thing is outlined blue; its see-through copy follows the mouse, green where it fits
 let carried=null;
 function preview(h,x,y){
- if(h.kind==='plant'){const to=damLanding([x,y]);outline(damCells(dam.at),0x2f9bff);outline(damCells(to),dam.fits(to)?0x6eeb6e:0xf05046,true);return}
+ if(h.kind==='plant'){const to=damLanding(h.of,[x,y]);outline(damCells(h.of.at),0x2f9bff);outline(damCells(to),h.of.fits(to)?0x6eeb6e:0xf05046,true);return}
  if(h.kind==='station'){const to=landing([x,y],station().w);outline(footprint(station()),0x2f9bff);outline(footprint(to),stationFits(to,sel)?0x6eeb6e:0xf05046,true);return}
  const ok=world.canMove(h,x,y),color=ok?0x6eeb6e:0xf05046,here=h.cells.map(c=>[c.i%N,c.i/N|0]),there=h.cells.map(c=>[x+c.dx,y+c.dy]);
  outline(here,0x2f9bff);outline(there,color,true);
@@ -942,13 +942,14 @@ function preview(h,x,y){
  g.traverse(o=>{if(o.isMesh)o.material=see});marker.add(g)}
 // the number of the station under the pointer, or -1
 const stationAt=e=>{aim(e);const hit=stations.findIndex((_,n)=>ray.intersectObjects(units[n].g.children.filter(o=>!o.isSprite),true).length);if(hit>=0)return hit;const p=ray.ray.intersectPlane(floor,spot);return p?stations.findIndex(st=>inFootprint(st,Math.floor(p.x),Math.floor(p.z))):-1};
-const damAt=e=>{if(!dam)return false;aim(e);if(ray.intersectObjects(dam.g.children.filter(o=>!o.isSprite),true).length)return true;
- const p=ray.ray.intersectPlane(floor,spot);return!!p&&damCells(dam.at).some(([x,y])=>x===Math.floor(p.x)&&y===Math.floor(p.z))};
-const damLanding=t=>({x:t[0]-(dam.at.w>>1),y:t[1]-(dam.at.d>>1),w:dam.at.w,d:dam.at.d});
+// the power station or the mall under the pointer
+const damAt=e=>{aim(e);const p=ray.ray.intersectPlane(floor,spot),x=p&&Math.floor(p.x),y=p&&Math.floor(p.z);
+ return[dam,mall].find(o=>o&&(ray.intersectObjects(o.g.children.filter(c=>!c.isSprite),true).length||p&&damCells(o.at).some(c=>c[0]===x&&c[1]===y)))};
+const damLanding=(o,t)=>({x:t[0]-(o.at.w>>1),y:t[1]-(o.at.d>>1),w:o.at.w,d:o.at.d});
 // where the station would land if dropped on this square
 const landing=(t,w)=>{const x0=t[0]-w/2,r=t[1]+2;return{x0,r:Math.abs(r+4)<3&&north.has(K(t[0],-4))?-4:r,w}};
 function drop(t){if(!carried||!t)return;
- if(carried.kind==='plant'){const to=damLanding(t);if(to.x===dam.at.x&&to.y===dam.at.y){carried=null;return}if(!dam.fits(to))return;history.push({plant:dam.at});if(history.length>60)history.shift();carried=null;dam.move(to);store();return}
+ if(carried.kind==='plant'){const of=carried.of,to=damLanding(of,t);if(to.x===of.at.x&&to.y===of.at.y){carried=null;return}if(!of.fits(to))return;history.push({plant:of.at,of});if(history.length>60)history.shift();carried=null;of.move(to);store();return}
  if(carried.kind==='station'){const to=landing(t,station().w);if(to.x0===station().x0&&to.r===station().r){carried=null;return}if(!stationFits(to,sel))return;history.push({stations});if(history.length>60)history.shift();carried=null;for(const[x,y]of footprint(to))if(inb(x,y))trees.delete(I(x,y));placeStation(to);store();return}
  const before=world.save(),sea_=wet();if(!world.move(carried,t[0],t[1])){if(t[0]===carried.x&&t[1]===carried.y)carried=null;return}
  if(carried.kind==='hill')hillsDirty=true;else if(nearHill(t[0],t[1])||nearHill(carried.x,carried.y))hillsDirty=true;
@@ -959,7 +960,7 @@ function hover(e){lastMove=e;if(tool==='look'){marker.visible=false;el.style.cur
  if(ownPiece(...t))return outline([t],canPiece(...t)?(tool==='remove'?0xff3b30:0x6eeb6e):0xffffff);
  if(tool!=='move'&&!inb(...t)){marker.visible=false;return}
  {const n=tool==='remove'||tool==='move'&&!carried?stationAt(e):-1;if(n>=0)return outline(footprint(stations[n]),tool==='move'?0x2f9bff:stations.length>1?0xff3b30:0xffffff)}
- if(tool==='move'&&!carried&&damAt(e))return outline(damCells(dam.at),0x2f9bff);
+ const over=tool==='move'&&!carried&&damAt(e);if(over)return outline(damCells(over.at),0x2f9bff);
  if(GRAIN[tool]){if(!inb(...t)){marker.visible=false;return}return outline([t],eco.farms[I(...t)]?.done||canFarm(I(...t))?0x6eeb6e:0xf05046)}
  if(tool==='remove'&&inb(...t)&&eco.farms[I(...t)])return outline([t],0xff3b30);
  if(tool==='station'){const to=landing(t,8);return outline(footprint(to),stations.length<MAXS&&stationFits(to,-1)?0x6eeb6e:0xf05046)}
@@ -987,7 +988,7 @@ for(const[id,d]of[['longer',1],['shorter',-1]]){const b=document.getElementById(
 for(const b of document.querySelectorAll('#tools [data-t]')){b.onclick=()=>pick(b.dataset.t);if(!world.readable&&b.dataset.t!=='look')b.disabled=true}
 undoBtn.onclick=undo;
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}else if(e.key==='Escape'){if(carried){carried=null;marker.visible=false}else pick('look')}});
-el.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(tool==='look'){down=[e.clientX,e.clientY];return}if(tool==='move'){if(carried){drop(tileAt(e));down=null}else{const t=tileAt(e);const n=stationAt(e);if(n>=0)sel=n;carried=n>=0?{kind:'station'}:damAt(e)?{kind:'plant'}:t&&world.lift(t[0],t[1]);down=carried?[e.clientX,e.clientY]:null}hover(e);return}if(tool==='station'){addStation(tileAt(e));hover(e);return}
+el.addEventListener('pointerdown',e=>{if(e.button!==0)return;if(tool==='look'){down=[e.clientX,e.clientY];return}if(tool==='move'){if(carried){drop(tileAt(e));down=null}else{const t=tileAt(e);const n=stationAt(e);if(n>=0)sel=n;const of=damAt(e);carried=n>=0?{kind:'station'}:of?{kind:'plant',of}:t&&world.lift(t[0],t[1]);down=carried?[e.clientX,e.clientY]:null}hover(e);return}if(tool==='station'){addStation(tileAt(e));hover(e);return}
  if(tool==='remove'&&removeStation(stationAt(e)))return;painting=true;last_=-1;from=null;edit(e)});
 addEventListener('pointerup',e=>{painting=false;if(tool==='move'){if(carried&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])>8){drop(tileAt(e));hover(e)}down=null;return}const id=tool==='look'&&down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5&&under(e);down=null;if(!id)return;if(/^c[123]$/.test(id))location.href=openUrl(id);else{soon.textContent='This chapter is coming soon.';setTimeout(()=>soon.textContent='',3000)}});
 el.addEventListener('pointerleave',()=>{marker.visible=false;lastMove=null});
@@ -1066,11 +1067,14 @@ refreshFx();applyLook();
 // ---- the town has to eat: trees grow into wood for houses, farms grow grain for the families in them ----
 const TREE_TIME=120,WOOD=4,GRACE=60,FALL=30,EAT=1,// food the whole city eats a minute, whatever its size
  GRAIN={wheat:{time:60,meals:6,h:.2,green:'#6fa23a',ripe:'#e6c04a'},rice:{time:70,meals:8,h:.14,green:'#4f9a46',ripe:'#e3dd93'},maize:{time:50,meals:5,h:.3,green:'#3f8030',ripe:'#c3c24a'}};
+// what the mall has of each grain; a town from before the mall has its food split evenly
+const stocked=e=>e.stock??=Object.fromEntries(Object.keys(GRAIN).map(k=>[k,e.food/3]));
 // one step of the town's life. Says which saplings have grown up, and whether hunger has now cost a house
-function liveStep(e,dt,houses){const grown=[];let fall=false;
+function liveStep(e,dt,houses){const grown=[];let fall=false;const stock=stocked(e);
  for(const i in e.young){e.young[i]-=dt;if(e.young[i]<=0){delete e.young[i];grown.push(+i)}}
- for(const f of Object.values(e.farms)){if(f.done)continue;f.age+=dt;const g=GRAIN[f.g];if(f.age>=g.time){f.done=true;e.food+=g.meals}}
- e.food=Math.max(0,e.food-(houses?EAT*dt/60:0));
+ for(const f of Object.values(e.farms)){if(f.done)continue;f.age+=dt;const g=GRAIN[f.g];if(f.age>=g.time){f.done=true;e.food+=g.meals;stock[f.g]+=g.meals}}
+ // people buy from every shelf in step with what is on it, so the grains run out together
+ const left=Math.max(0,e.food-(houses?EAT*dt/60:0)),kept=e.food?left/e.food:0;for(const k in stock)stock[k]*=kept;e.food=left;
  // hunger builds while the store is empty and only slowly wears off, so one small farm cannot hold it back for ever
  if(houses&&e.food<=0){e.hungry+=dt;if(e.hungry>=GRACE+FALL){e.hungry-=FALL;fall=true}}else e.hungry=houses?Math.max(0,e.hungry-dt*.25):0;
  return{grown,fall}}
@@ -1084,7 +1088,7 @@ const homes=()=>blds.filter(b=>b.t==='house');
 const eco={food:null,hungry:0,farms:{},young:{},...extras.eco};
 // a town that has never farmed starts with 15 food a house
 if(eco.food===null)eco.food=homes().length*15;
-extras.eco=eco;
+stocked(eco);extras.eco=eco;
 for(const i in eco.farms)world.blocked.add(+i);
 for(const i in eco.young)young.add(+i);
 const hud=document.createElement('div');hud.setAttribute('role','status');document.getElementById('info').appendChild(hud);
@@ -1094,7 +1098,7 @@ const grownTrees=()=>trees.size-Object.keys(eco.young).filter(i=>trees.has(+i)).
 const span=m=>m<60?m+' min':Math.floor(m/60)+'h '+m%60+'m';
 function showTown(){const n=homes().length,left=Math.ceil(eco.food/EAT);
  hud.textContent=`People ${n*4} (${n*2} adults, ${n*2} children) · Food ${Math.floor(eco.food)}${n?' · lasts '+span(left):''} · Growing ${Object.values(eco.farms).filter(f=>!f.done).length} · To replant ${Object.values(eco.farms).filter(f=>f.done).length} · Grown trees ${grownTrees()} · Houses you can build ${Math.floor(grownTrees()/WOOD)}${grownTrees()<WOOD?' (plant trees first)':''}${n&&eco.food<=0?' · HUNGRY: houses fall in '+Math.max(1,Math.ceil(GRACE+FALL-eco.hungry))+'s':''}`;
- hud.style.color=n&&eco.food<=0?'#b3261e':''}
+ hud.style.color=n&&eco.food<=0?'#b3261e':'';mall?.show()}
 // saplings swell into trees over two minutes
 let yardsReady=false;
 const saplings=new THREE.Group();scene.add(saplings);
@@ -1168,7 +1172,7 @@ function buildYards(){const seen=new Set(),sites=[];
  const all=sites.flatMap(i=>yard().map(g=>g.translate(i%N+1,0,((i/N)|0)+1))),m=new THREE.Mesh(mergeGeometries(all),yardM);m.userData.own=true;m.castShadow=m.receiveShadow=true;yardL.add(m);
  for(const i of sites)for(let k=0;k<4;k++){const h=new THREE.Mesh(hens[k%3],yardM);h.scale.setScalar(1.6);h.position.set(i%N+.9+hash(i,k)*.8,.008,((i/N)|0)+1.45+hash(k,i)*.45);h.rotation.order='YXZ';h.rotation.y=hash(i+k,3)*6.3;h.castShadow=true;yardL.add(h);flock.push(h)}}
 // every frame: the wind in the grain and the hens pecking
-function moveFarms(t){breeze.value=t/1000;for(let k=0;k<flock.length;k++){const u=t/1000*1.4+k*1.9;flock[k].rotation.z=-Math.max(0,Math.sin(u*3))*(Math.sin(u*.7)>0?.7:0)}}
+function moveFarms(t){moveShoppers(t);breeze.value=t/1000;for(let k=0;k<flock.length;k++){const u=t/1000*1.4+k*1.9;flock[k].rotation.z=-Math.max(0,Math.sin(u*3))*(Math.sin(u*.7)>0?.7:0)}}
 const canFarm=i=>world.readable&&terr[i]===0&&!road[i]&&!occ[i]&&!hills.has(i)&&!rail.has(i)&&!trees.has(i)&&!paths.has(i)&&!world.blocked.has(i);
 function setFarms(farms){for(const i in eco.farms)world.blocked.delete(+i);eco.farms=farms;for(const i in farms)world.blocked.add(+i);keepExtras()}
 function editFarm(x,y){if(!inb(x,y))return false;const i=I(x,y);
@@ -1184,9 +1188,47 @@ function runEco(t){moveFarms(t);if(!world.readable)return;const now=Date.now(),s
  if(fell){history.length=0;store()}
  if(secs>60&&fell)say('While you were away the food ran out and '+fell+(fell>1?' houses fell.':' house fell.')+' Plant farms before you leave.',12000);
  else if(fell)say('A hungry family has left and their house has fallen. Plant more farms.');
- if(t-ecoShown>500){ecoShown=t;growSaplings();showFarms();buildYards();showTown()}
+ if(t-ecoShown>500){ecoShown=t;if(!mall)buildMall();growSaplings();showFarms();buildYards();showTown()}
  if(t-ecoSaved>3000){ecoSaved=t;keepExtras()}}
 addEventListener('pagehide',keepExtras);
+// ---- shopping mall: the families buy their grain here, and it shows what is left ----
+const MALLS=[[4,3],[3,2],[2,2]];
+function buildMall(){let at=extras.mall||null;
+ if(!at)for(const[w,d]of MALLS){let best=1e9;
+  for(let y=0;y<=N-d;y++)for(let x=0;x<=N-w;x++){const far=Math.hypot(x+w/2-16,y+d/2-16);if(far<best&&damCells({x,y,w,d}).every(([a,b])=>canFarm(I(a,b)))){best=far;at={x,y,w,d}}}
+  if(at)break}
+ if(!at)return;// no clear ground yet: tried again as the town changes
+ extras.mall=at;keepExtras();const own=a=>new Set(damCells(a).map(([x,y])=>I(x,y)));for(const i of own(at))world.blocked.add(i);
+ const still=new THREE.Group(),whole=new THREE.Group(),size=Math.min(at.w/4,at.d/3),box=(w,h,d,x,y,z,c,into=still)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),S3.M(c,.75));q.position.set(x,y+h/2,z);into.add(q);return q};
+ // paving, the hall at the back with its glass front, and the sign over the door
+ box(3.9,.03,2.9,0,0,0,0xc9c2b2);box(3.5,.85,1.1,0,0,-.8,0xeee6d4);box(3.66,.1,1.26,0,.85,-.8,0xa8483c);box(1.3,.24,.08,0,.95,-.22,0x2f7d6b);
+ for(const x of[-1.4,-.85,.85,1.4])box(.34,.34,.03,x,.12,-.24,0x6fb4d8);box(.5,.5,.03,0,.03,-.24,0x3b5468);box(.8,.05,.34,0,.58,-.1,0x2f7d6b);
+ // a market stall for each grain
+ const heaps={};Object.entries({wheat:0xe6c04a,rice:0xf2eed8,maize:0xf0a830}).forEach(([k,c],n)=>{const x=(n-1)*1.15;
+  box(.8,.2,.5,x,.03,.55,0x8a6239);for(const dx of[-.42,.42])box(.04,.62,.04,x+dx,.03,.3,0x5b3a22);box(.98,.05,.46,x,.65,.36,n%2?0x2d5f94:0xb9473f);
+  const h=new THREE.Mesh(new THREE.ConeGeometry(.24,.26,9).translate(0,.13,0),S3.M(c,.9));h.position.set(x,.23,.57);h.scale.set(1.4,1,.9);whole.add(h);heaps[k]=h});
+ bake(still,whole);
+ // shoppers, built like the people on the streets, walking from a stall to the door with a sack
+ const shoppers=[-1,0,1].map(n=>{const p=person();p.g.scale.setScalar(p.size);const sack=new THREE.Mesh(new THREE.IcosahedronGeometry(.035,0),S3.M(0xc8a96a,.9));sack.position.set(.075,.13,.02);p.g.add(sack);whole.add(p.g);return{...p,sack,x:n*1.15,off:n*2.1}});
+ whole.scale.setScalar(size);scene.add(whole);
+ const l=document.createElement('canvas');l.width=256;l.height=176;const g=l.getContext('2d'),t=new THREE.CanvasTexture(l);t.colorSpace=THREE.SRGBColorSpace;
+ const board=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,sizeAttenuation:false}));board.scale.set(.07,.048,1);board.center.set(.5,0);scene.add(board);
+ let drawn='';
+ const stand=a=>{whole.position.set(a.x+a.w/2,0,a.y+a.d/2);board.position.set(a.x+a.w/2,1.25*size,a.y+a.d*.2)};stand(at);
+ mall={g:whole,at,shoppers,
+  fits(to){const mine=own(mall.at);return damCells(to).every(([x,y])=>{if(!inb(x,y))return false;const i=I(x,y);return mine.has(i)||canFarm(i)})},
+  move(to){for(const i of own(mall.at))world.blocked.delete(i);for(const i of own(to))world.blocked.add(i);mall.at=extras.mall=to;keepExtras();stand(to);dirty=true},
+  show(){const rows=Object.entries(eco.stock).map(([k,v])=>[k[0].toUpperCase()+k.slice(1),Math.floor(v)]);
+   for(const[k,v]of Object.entries(eco.stock)){heaps[k].visible=v>=1;heaps[k].scale.y=Math.min(1.6,.25+v/60)}
+   if(rows.join()===drawn)return;drawn=rows.join();
+   g.clearRect(0,0,256,176);g.fillStyle='#1f5c4e';g.beginPath();g.roundRect(0,0,256,176,16);g.fill();g.textBaseline='middle';g.font='800 30px system-ui';g.textAlign='center';g.fillStyle='#fff';g.fillText('\u{1F6D2} MALL',128,26);
+   g.font='700 27px system-ui';rows.forEach(([name,v],n)=>{const y=70+n*40;g.textAlign='left';g.fillStyle='#fff';g.fillText(name,18,y);g.textAlign='right';g.fillStyle=v?'#ffe08a':'#ff9b8f';g.fillText(v||'Sold out',238,y)});t.needsUpdate=true}};
+ dirty=true}
+function moveShoppers(t){if(!mall)return;const open=eco.food>=1&&homes().length>0;
+ for(const s of mall.shoppers){s.g.visible=open;if(!open)continue;const u=(t/1000*.45+s.off)%6.283,k=(1-Math.cos(u))/2,going=Math.sin(u)>0,x=s.x*(1-k),z=.95-k*1.05;
+  s.g.position.set(x,.03,z);s.g.rotation.y=Math.atan2(-s.x,-1.05)+(going?0:Math.PI);s.sack.visible=going;
+  const swing=Math.sin(t/1000*7+s.off)*.5*Math.min(1,Math.abs(Math.sin(u))*3);s.limbs.forEach((m,n)=>m.rotation.x=n===0||n===3?swing:-swing)}}
+if(world.readable)buildMall();
 yardsReady=true;buildSaplings();showFarms();buildYards();showTown();
 
 let frames=0,last=performance.now(),prev=last;
