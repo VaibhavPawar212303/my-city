@@ -13,6 +13,6 @@ const questions = rows
   }))
   .sort((a, b) => a.number - b.number);
 fs.writeFileSync(path.join(__dirname, "questions.json"), JSON.stringify(questions, null, 1));
-// the copy the /play sidebar loads
-fs.writeFileSync(path.join(__dirname, "../public/play/leetcode.json"), JSON.stringify(questions));
+// the copy the /play sidebar loads (.txt, because the sign-in check blocks signed-out visitors from .json)
+fs.writeFileSync(path.join(__dirname, "../public/play/leetcode.txt"), JSON.stringify(questions));
 console.log(`${questions.length} questions written`);

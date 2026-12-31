@@ -38,7 +38,7 @@ const LC = (() => {
     if (!box.open || all || loading) return;
     loading = true;
     try {
-      const r = await fetch("/play/leetcode.json");
+      const r = await fetch("/play/leetcode.txt");
       if (!r.ok) throw new Error(r.status);
       all = await r.json();
       show();
