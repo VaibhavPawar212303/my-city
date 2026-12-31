@@ -37,6 +37,12 @@ const clerk = key => new Promise((done, fail) => {
   document.head.append(s);
 });
 
+// Is someone signed in? The server says so while the short-lived cookie is fresh; otherwise ask Clerk.
+export async function signedIn() {
+  const data = await get();
+  return !!data.user || !!(await clerk(data.key)).user;
+}
+
 export async function connect(status) {
   const signIn = () => { status.innerHTML = '<a href="/sign-in?redirect_url=%2Fplay%3Fcity%3D1" target="_top">Sign in to save your city</a>' };
   let user, data;

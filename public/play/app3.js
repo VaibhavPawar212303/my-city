@@ -189,7 +189,7 @@ function go(k){const prev=K;K=Math.max(-1,Math.min(trace.length-1,k));const s=K>
  say(speech,s.err?'sad':s.ev.type==='print'?'happy':'think');termRun(s,K===trace.length-1);
  if(K===trace.length-1&&!done)finish(s)}
 function finish(s){const lv=LEVELS[LV];if(s.err){say('I crashed. Fix the code and try again.','sad');return}
- if(s.out===lv.expect){done=true;
+ if(s.out===lv.expect){if(window.GATE&&GATE())return;done=true;
   let st=usedAnswer?1:(attempts<=1&&hintsUsed===0&&wrongGuess===0?3:(attempts<=3&&hintsUsed<=1&&wrongGuess<=1?2:1));
   const old=STARS()[LV]||0,gain=Math.max(0,st-old);if(st>old)STARS()[LV]=st;SAVE.xp+=10*gain+(old?0:20);persist();hud();sfx.ok();confetti();say('YES! Goal reached!','happy');
   $('msg').innerHTML='';$('winbox').innerHTML='';$('mbox').innerHTML=`<div class="win"><div class="st">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div><b>Level cleared! ${usedAnswer?'(answer shown, 1 star)':''}</b><div class="learn"><b>You learned:</b> ${lv.learn}</div><div class="row"><button id="stay">Stay here</button><button class="pri" id="nx">${LV<LEVELS.length-1?'Next level':'Play again from level 1'}</button></div></div>`;$('modal').style.display='grid';
