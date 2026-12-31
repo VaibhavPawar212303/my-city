@@ -113,7 +113,7 @@ function draw(s){
 // ---------- UI ----------
 function totalStars(){return Object.values(STARS()).reduce((a,b)=>a+b,0)}
 const TIERS=[{n:'Beginner',from:0,to:7,c:'#2e9e6e',d:'Variables and printing'},{n:'Intermediate',from:8,to:14,c:'#e8a41c',d:'Maths, swaps and bugs'},{n:'Advanced',from:15,to:19,c:'#e8624a',d:'Write it from scratch'}];
-const CHAPS=[{no:1,name:'Programming basics',from:0,to:19},{no:2,name:'Decisions',d:'if, else, and, or',from:20,to:25},{no:3,name:'Loops',d:'while and for',from:26,to:31}];
+const CHAPS=[{no:1,name:'Programming basics',from:0,to:19},{no:2,name:'Decisions',d:'if, else, and, or',from:20,to:25},{no:3,name:'Loops',d:'while and for',from:26,to:31},{no:4,name:'LeetCode practice',d:'real interview questions',from:32,to:32}];
 const tierOf=i=>TIERS.find(t=>i>=t.from&&i<=t.to)||TIERS[0];
 const chapOf=i=>CHAPS.find(c=>i>=c.from&&i<=c.to)||CHAPS[0];
 const labOf=i=>{const c=chapOf(i);return c.no===1?'DSA 1 · '+tierOf(i).n:'DSA '+c.no+' · '+c.name};
@@ -124,7 +124,8 @@ function hud(){$('xp').textContent='XP '+SAVE.xp;$('stars').textContent=totalSta
  $('chap').innerHTML='<div class="lab" style="margin-bottom:2px">DSA course ('+(LANG==='c'?'C':'Java')+')</div>'+CHAPS.map(c=>{const [g,n]=sum(c.from,c.to);let h=`<div class="dsa"><b>Chapter ${c.no}</b><span>${c.name} · ${g}/${n}★</span></div>`;
   if(c.no===1)h+=TIERS.map(T=>{const [tg,tn]=sum(T.from,T.to);return `<div class="tier" style="border-left:4px solid ${T.c}"><b style="color:${T.c}">${T.n}</b><span>${T.d} · ${tg}/${tn}★</span></div>`+range(T.from,T.to)}).join('');
   else h+=`<div class="tier" style="border-left:4px solid ${c.no===2?'#2b9d8f':'#4a7bd6'}"><span>${c.d}</span></div>`+range(c.from,c.to);
-  return h}).join('')+'<div class="dsa soon"><b>Next chapters</b>'+['4 Functions','5 Arrays','6 Strings','7 Searching','8 Sorting','9 Recursion'].map(x=>'<span>🔒 '+x+' · coming soon</span>').join('')+'</div>';
+  return h}).join('')+'<div class="dsa soon"><b>Next chapters</b>'+['5 Functions','6 Arrays','7 Strings','8 Searching','9 Sorting','10 Recursion'].map(x=>'<span>🔒 '+x+' · coming soon</span>').join('')+'</div>';
+ $('chap').prepend(LC);// the same element each time, so it stays open with its search
  document.querySelectorAll('.ch').forEach(b=>b.onclick=()=>setLevel(+b.dataset.i))}
 const KW={c:new Set('int void return if else while for char float double long short unsigned signed const static struct sizeof break continue'.split(' ')),java:new Set('public class static void return if else while for new import package final private protected this'.split(' '))};
 const TY=new Set(['int','String','boolean','char','double','float','long','byte','short','void']);

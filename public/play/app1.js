@@ -202,7 +202,10 @@ function parseExpr(str,i,C){
   if(k[0]==='"'){if(!J)return fail('Text in quotes cannot be used inside a calculation here.');const v=jun(k.slice(1,-1));return {ty:'String',fn:()=>v}}
   if(/^\d+$/.test(k)){const v=+k;return {ty:'int',fn:()=>v}}
   if(k==='('){const e=or();if(t[p++]!==')')return fail('A ( was opened but never closed with ).');return e}
-  if(/^[A-Za-z_]/.test(k)){const ty=C.look(k);if(ty===undefined)return fail(J?`Cannot find symbol: the variable "${k}" does not exist. Declare it first, for example: int ${k} = 0;`:`The variable "${k}" does not exist yet. Make it first, for example: int ${k} = 0;`);return {ty,fn:env=>env[k]}}
+  if(/^[A-Za-z_]/.test(k)){const ty=C.look(k);if(ty===undefined)return fail(J?`Cannot find symbol: the variable "${k}" does not exist. Declare it first, for example: int ${k} = 0;`:`The variable "${k}" does not exist yet. Make it first, for example: int ${k} = 0;`);if(ty!=='int[]')return {ty,fn:env=>env[k]};
+   if(t[p++]!=='[')return fail(`"${k}" is a list of numbers. Say which box you want, for example: ${k}[0]`);
+   const at=or();if(t[p++]!==']')return fail('A [ was opened but never closed with ].');if(J&&at.ty!=='int')return fail('The box number inside [ ] must be a whole number.');
+   return {ty:'int',fn:env=>{const a=env[k],n=at.fn(env);if(n<0||n>=a.length)throw new Error(`There is no box ${n} in ${k}. Its boxes are 0 to ${a.length-1}.`);return a[n]}}}
   return fail(`I did not expect "${k}" here.`)}
  function un(){
   if(t[p]==='-'){p++;const e=un();if(J&&e.ty!=='int')return fail('The minus sign only works on numbers.');return {ty:'int',fn:env=>-e.fn(env)}}
@@ -222,6 +225,13 @@ function parseExpr(str,i,C){
  const e=or();
  if(!bad&&p<t.length){if(t[p]==='=')fail('A single = puts a value into a variable. To ask "are these equal?" write == (two equal signs).');else fail(`I did not expect "${t[p]}" here. `+(J?'Did you forget a + between the parts?':'Did you forget an operator like + or -?'))}
  return bad?null:e}
+// {1, 2, 3} on a declaration line: returns the declare step, or null (error already recorded)
+function declList(name,size,body,i,C){
+ if(C.look(name)!==undefined){C.E(i,`The variable "${name}" already exists. Pick another name.`);return null}
+ const items=body.split(',').map(x=>parseExpr(x.trim(),i,C));if(items.some(x=>!x))return null;
+ if(items.some(x=>C.lang==='java'&&x.ty!=='int')){C.E(i,'Only whole numbers can go in an int list.');return null}
+ if(size&&+size!==items.length){C.E(i,`You asked for ${size} boxes but gave ${items.length} numbers.`);return null}
+ C.put(name,'int[]');return {line:i+1,type:'decl',name,fn:env=>items.map(x=>x.fn(env)),vtype:'int'}}
 // x++  x--  x += e  x = e   (used for plain statements and for the last part of a for line)
 function updStmt(str,i,C,loop){
  const J=C.lang==='java';let m;const E=C.E;

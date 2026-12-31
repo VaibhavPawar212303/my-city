@@ -49,6 +49,7 @@ function compileC(src){
     if(ctrl(s,i,C,stack,prog))continue;
     if(!s.endsWith(';')){E(i,'This line is missing ; at the end. Meaning: ; is the full stop of a C sentence.');continue}
     const body=s.slice(0,-1).trim(),out=stack.length?stack[stack.length-1].list:prog;
+    if(m=body.match(/^int\s+([A-Za-z_]\w*)\s*\[\s*(\d*)\s*\]\s*=\s*\{(.+)\}$/)){const d=declList(m[1],m[2],m[3],i,C);if(d)out.push(d);continue}
     if(m=body.match(/^int\s+([A-Za-z_]\w*)\s*(?:=\s*(.+))?$/)){
       const n=m[1];if(C.look(n)!==undefined){E(i,`The variable "${n}" already exists. Use ${n} = ...; to change it.`);continue}
       if(m[2]!==undefined){const e=parseExpr(m[2],i,C);if(!e)continue;C.put(n,'int');out.push({line:i+1,type:'decl',name:n,fn:e.fn})}
@@ -117,6 +118,7 @@ function compileJ(src){
       if(ctrl(s,i,C,stack,prog))continue;
       if(!s.endsWith(';')){E(i,'This line is missing ; at the end. Meaning: ; ends a Java statement.');continue}
       const body=s.slice(0,-1).trim(),out=stack.length?stack[stack.length-1].list:prog;
+      if(m=body.match(/^int\s*\[\s*\]\s*([A-Za-z_]\w*)\s*=\s*\{(.+)\}$/)){const d=declList(m[1],'',m[2],i,C);if(d)out.push(d);continue}
       if(m=body.match(/^(int|String)\s+([A-Za-z_]\w*)\s*(?:=\s*(.+))?$/)){
         const ty=m[1],n=m[2];if(C.look(n)!==undefined){E(i,`The variable "${n}" is already defined. Use ${n} = ...; to change it.`);continue}
         if(m[3]===undefined){E(i,`Give "${n}" a starting value, for example: ${ty} ${n} = ${ty==='int'?'0':'""'};`);continue}

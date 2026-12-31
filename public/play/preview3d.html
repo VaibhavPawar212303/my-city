@@ -678,7 +678,7 @@ const COURSE=[['c1',0,19],['c2',20,25],['c3',26,31]];// each chapter's lessons, 
 function chapterProgress(save,lang,from,to){const stars=save?.[lang]?.stars||(lang==='c'&&save?.stars)||{};let done=0,sum=0;const left=[];
  for(let i=from;i<=to;i++){if(stars[i]){done++;sum+=stars[i]}else left.push(i+1)}return{done,total:to-from+1,stars:sum,left}}
 // what solving a lesson pays, by how hard it is: [first, last, coins]. Each pays once in each language
-const WORTH=[[0,7,5],[8,14,10],[15,19,20],[20,25,15],[26,31,20]];
+const WORTH=[[0,7,5],[8,14,10],[15,19,20],[20,25,15],[26,31,20],[32,32,25]];
 const worth=i=>WORTH.find(([a,b])=>i>=a&&i<=b)?.[2]||0;
 function payTasks(e,save){e.tasks??={};let sum=0;
  for(const lang of['c','java'])for(const[from,to]of WORTH)for(let i=from;i<=to;i++)if(!e.tasks[lang+i]&&!chapterProgress(save,lang,i,i).left.length){e.tasks[lang+i]=1;sum+=worth(i)}
