@@ -26,7 +26,7 @@ const text=async f=>{const r=await fetch('/play/'+f);if(!r.ok)throw new Error(f+
 const [n01,n06,n08b,c04,n04,c07,...s]=await Promise.all(['n01c.txt','n06.txt','n08b.txt','c04.txt','n04.txt','c07.txt','s3a.txt','s3b.txt','s3d_bld.txt','s3d_lm.txt','s3d_site.txt','s3d_site2.txt','s3d_rail.txt'].map(text));
 
 // ---- map data: same generator and save format as the game ----
-const N=48,I=(x,y)=>y*N+x,inb=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
+const N=80,I=(x,y)=>y*N+x,inb=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
 const line=(src,start)=>src.split('\n').find(l=>l.startsWith(start));
 const between=(src,a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);if(i<0||j<0)throw new Error('missing '+a);return src.slice(i,j)};
 const world=new Function('N','I','inb','saved','c04','n08b',`
@@ -121,10 +121,10 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;rende
 document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();const paint=(w,h,draw)=>{const k=document.createElement('canvas');k.width=w;k.height=h;draw(k.getContext('2d'));const t=new THREE.CanvasTexture(k);t.colorSpace=THREE.SRGBColorSpace;return t};
 scene.background=paint(4,256,g=>{const q=g.createLinearGradient(0,0,0,256);q.addColorStop(0,'#7fc1ee');q.addColorStop(.6,'#cfeaf6');q.addColorStop(1,'#e9f4f3');g.fillStyle=q;g.fillRect(0,0,4,256)});
-scene.fog=new THREE.Fog(0xd3eaf3,85,260);
+scene.fog=new THREE.Fog(0xd3eaf3,130,360);
 const hemi=new THREE.HemisphereLight(0xeaf4ff,0x9aab7a,1.75);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffe9c4,1.7);sun.position.set(N/2-22,34,N/2+18);sun.target.position.set(N/2,0,N/2);sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=3.5;Object.assign(sun.shadow.camera,{left:-36,right:36,top:36,bottom:-36,near:1,far:100});sun.shadow.normalBias=.03;
+const sun=new THREE.DirectionalLight(0xffe9c4,1.7);sun.position.set(N/2-37,57,N/2+31);sun.target.position.set(N/2,0,N/2);sun.castShadow=true;
+sun.shadow.mapSize.set(3072,3072);sun.shadow.radius=3.5;Object.assign(sun.shadow.camera,{left:-58,right:58,top:58,bottom:-58,near:1,far:170});sun.shadow.normalBias=.03;
 scene.add(sun,sun.target);
 
 const PATTERN={
@@ -878,7 +878,7 @@ for(let i=0;i<16;i++){const group=new THREE.Group(),a=i*2.4,d=34+hash(i,71)*45;
 
 // ---- camera ----
 const camera=new THREE.PerspectiveCamera(35,innerWidth/innerHeight,.1,450);camera.position.set(19,30,60);
-const ctl=new OrbitControls(camera,renderer.domElement);ctl.target.set(11,0,11);ctl.enableDamping=true;ctl.minDistance=4;ctl.maxDistance=110;ctl.zoomToCursor=true;ctl.zoomSpeed=2;ctl.maxPolarAngle=1.35;ctl.screenSpacePanning=false;ctl.update();
+const ctl=new OrbitControls(camera,renderer.domElement);ctl.target.set(11,0,11);ctl.enableDamping=true;ctl.minDistance=4;ctl.maxDistance=170;ctl.zoomToCursor=true;ctl.zoomSpeed=2;ctl.maxPolarAngle=1.35;ctl.screenSpacePanning=false;ctl.update();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 renderer.shadowMap.needsUpdate=true;
 // ---- click a chapter building (or its name) to open its lessons in the game ----
@@ -1117,6 +1117,9 @@ function payDay(e,day,earners){const days=e.paid===undefined?1:Math.max(0,day-e.
 function buyGrain(e,k){if((e.coins||0)<PRICE)return false;const stock=stocked(e);e.coins-=PRICE;e.food+=LOT;stock[k]+=LOT;(e.seeds??={})[k]=(e.seeds[k]||0)+LOT;return true}
 const homes=()=>blds.filter(b=>b.t==='house');
 const eco={food:null,hungry:0,farms:{},young:{},seeds:{},...extras.eco};
+// farms and saplings are remembered by square number, which changes when the map grows (it was 48 wide)
+function widen(squares,from,to){return Object.fromEntries(Object.entries(squares).map(([k,v])=>[k%from+Math.floor(k/from)*to,v]))}
+if(world.readable&&(extras.size||48)<N){eco.farms=widen(eco.farms,extras.size||48,N);eco.young=widen(eco.young,extras.size||48,N);extras.size=N;extras.eco=eco;keepExtras()}
 // a town that has never farmed starts with 15 food a house
 if(eco.food===null)eco.food=homes().length*15;
 stocked(eco);extras.eco=eco;
@@ -1307,7 +1310,7 @@ yardsReady=true;buildSaplings();showFarms();buildYards();showTown();
 let frames=0,last=performance.now(),prev=last;
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 renderer.setAnimationLoop(t=>{runEco(t);if(dirty)rebuild();if(!calm)wind.value=t/1000;{const dt=calm?0:Math.max(0,Math.min(.05,(t-prev)/1000));walk(dt);drive(dt);for(const w of turbines)w.rotation.z-=dt*2.5;spillway.offset.y+=dt*.9;runTrain(dt);if(fx)stepDust(dt)}prev=t;swell.offset.set(0,0);sea.material.displacementMap.offset.set(t*.000021,t*.000013);mirror.material.uniforms.uTime.value=calm?0:t/1000;dust.visible=fx;ripple.offset.set(t*.000012,t*.000007);for(const g of clouds){g.position.x+=.004;if(g.position.x>100)g.position.x=-68}
- ctl.target.x=THREE.MathUtils.clamp(ctl.target.x,-45,60);ctl.target.z=THREE.MathUtils.clamp(ctl.target.z,-45,55);ctl.update();camera.position.y=Math.max(camera.position.y,landH(camera.position.x,camera.position.z)+3);camera.lookAt(ctl.target);dM.uniforms.scale.value=camera.projectionMatrix.elements[5]*renderer.domElement.height/2;renderer.info.reset();if(fx)composer.render();else renderer.render(scene,camera);frames++;
+ ctl.target.x=THREE.MathUtils.clamp(ctl.target.x,-45,90);ctl.target.z=THREE.MathUtils.clamp(ctl.target.z,-45,90);ctl.update();camera.position.y=Math.max(camera.position.y,landH(camera.position.x,camera.position.z)+3);camera.lookAt(ctl.target);dM.uniforms.scale.value=camera.projectionMatrix.elements[5]*renderer.domElement.height/2;renderer.info.reset();if(fx)composer.render();else renderer.render(scene,camera);frames++;
  if(t-last>1000){const r=renderer.info.render;info.textContent=`City of Code · ${tool==='move'?(carried?'click a green spot to put it down, Esc to cancel':'click a house, tree, mountain, station or the power station to pick it up'):tool==='look'?'drag to turn, right-drag to move, wheel to zoom':'click or drag to build, middle-drag to turn, Esc to stop'}${world.readable?'':' · your saved city could not be read, so building is off'} · ${Math.round(frames*1000/(t-last))} fps · ${r.calls} draw calls · ${Math.round(r.triangles/1000)}k triangles`;frames=0;last=t}});
 }catch(e){info.textContent='The 3D preview failed to load: '+e.message;console.error(e)}
 </script></body></html>
